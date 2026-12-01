@@ -1,10 +1,11 @@
+
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import LandingPage from './pages/LandingPage';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
-import ForgotPassword from "./pages/auth/ForgotPassword.jsx";
-
+import ForgotPassword from './pages/auth/ForgotPassword.jsx';
+import GoogleCallback from './pages/GoogleCallback';
 
 // Patient
 import PatientDashboard from './pages/patient/PatientDashboard';
@@ -37,9 +38,9 @@ import StaffPosts from './pages/staff/StaffPosts';
 import ArchivedPosts from './pages/staff/ArchivedPosts';
 import StaffPatient from './pages/staff/StaffPatient';
 import StaffSchedules from './pages/staff/StaffSchedules';
-import AppointmentManagement from "./pages/staff/AppointmentManagement";
-import ReportsandExports from "./pages/staff/ReportsandExports";
-import StaffServices from "./pages/staff/StaffServices";
+import AppointmentManagement from './pages/staff/AppointmentManagement';
+import ReportsandExports from './pages/staff/ReportsandExports';
+import StaffServices from './pages/staff/StaffServices';
 
 import './App.css';
 
@@ -54,6 +55,13 @@ function App() {
         <Route path="/Login" element={<Login />} />
         <Route path="/Register" element={<Register />} />
         <Route path="/ForgotPassword" element={<ForgotPassword />} />
+
+        {/* GOOGLE AUTHENTICATION CALLBACK */}
+
+        <Route
+          path="/google/callback"
+          element={<GoogleCallback />}
+        />
 
 
         {/* PATIENT PAGES */}
@@ -159,14 +167,20 @@ function App() {
             element={<StaffPatient />}
           />
 
-          <Route path="reports" element={<ReportsandExports />} />
+          <Route
+            path="reports"
+            element={<ReportsandExports />}
+          />
 
           <Route
-        path="/staff/appointments"
-        element={<AppointmentManagement />}
-      />
+            path="appointments"
+            element={<AppointmentManagement />}
+          />
 
-        <Route path="services" element={<StaffServices />} />
+          <Route
+            path="services"
+            element={<StaffServices />}
+          />
 
         </Route>
 

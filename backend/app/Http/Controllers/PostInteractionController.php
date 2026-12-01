@@ -43,7 +43,10 @@ class PostInteractionController extends Controller
         return response()->json([
             'message' => $liked ? 'Post liked!' : 'Like removed!',
             'liked' => $liked,
-            'likes_count' => PostLike::where('post_id', $post->post_id)->count(),
+            'likes_count' => PostLike::where(
+                'post_id',
+                $post->post_id
+            )->count(),
         ]);
     }
 
@@ -77,6 +80,7 @@ class PostInteractionController extends Controller
 
                 return [
                     'id' => $comment->id,
+                    'user_id' => $comment->user_id,
                     'comment' => $comment->comment,
                     'user_name' => $userName ?: 'Patient',
                     'created_at' => $comment->created_at,
@@ -100,7 +104,6 @@ class PostInteractionController extends Controller
             ], 403);
         }
 
-        // Remove extra spaces before validation
         $request->merge([
             'comment' => trim((string) $request->input('comment')),
         ]);
@@ -133,10 +136,54 @@ class PostInteractionController extends Controller
             'message' => 'Comment added successfully!',
             'comment' => [
                 'id' => $comment->id,
+                'user_id' => $comment->user_id,
                 'comment' => $comment->comment,
                 'user_name' => $userName ?: 'Patient',
                 'created_at' => $comment->created_at,
             ],
         ], 201);
+    }
+
+    // ========================================
+    // DELETE OWN COMMENT ONLY
+    // ========================================
+    public function deleteComment(
+        Request $request,
+        $postId,
+        $commentId
+    ) {
+        $user = $request->user();
+
+        // PATIENTS ONLY
+        if (!$user || $user->role !== 'patient') {
+            return response()->json([
+                'message' => 'Patients only.',
+            ], 403);
+        }
+
+        // FIND COMMENT THAT BELONGS TO THIS POST
+        $comment = PostComment::where('id', $commentId)
+            ->where('post_id', $postId)
+            ->first();
+
+        if (!$comment) {
+            return response()->json([
+                'message' => 'Comment not found.',
+            ], 404);
+        }
+
+        // CHECK COMMENT OWNER
+        if ((string) $comment->user_id !== (string) $user->id) {
+            return response()->json([
+                'message' => 'You can only delete your own comment.',
+            ], 403);
+        }
+
+        // DELETE COMMENT
+        $comment->delete();
+
+        return response()->json([
+            'message' => 'Your comment was deleted successfully.',
+        ], 200);
     }
 }

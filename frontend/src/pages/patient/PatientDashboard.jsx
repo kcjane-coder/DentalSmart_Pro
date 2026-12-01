@@ -6,8 +6,11 @@ const API_URL = 'http://127.0.0.1:8000';
 
 function PatientDashboard() {
   const [userName, setUserName] = useState('Patient');
+  const [currentUserId, setCurrentUserId] = useState(null);
+
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+
   const [commentInputs, setCommentInputs] = useState({});
   const [comments, setComments] = useState({});
   const [showComments, setShowComments] = useState({});
@@ -15,17 +18,20 @@ function PatientDashboard() {
   const [commentsLoaded, setCommentsLoaded] = useState({});
   const [commentErrors, setCommentErrors] = useState({});
   const [submittingComments, setSubmittingComments] = useState({});
-  const [error, setError] = useState('');
+  const [deletingComments, setDeletingComments] = useState({});
 
-  // FULL PHOTO VIEWER
+  const [commentToDelete, setCommentToDelete] = useState(null);
+
+  const [error, setError] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
 
+  // AUTH HEADERS
   const getHeaders = () => ({
     Accept: 'application/json',
     Authorization: `Bearer ${sessionStorage.getItem('auth_token')}`,
   });
 
-  // GET ERROR MESSAGE
+  // ERROR MESSAGE
   const getErrorMessage = (data, fallback) => {
     if (data?.errors) {
       const firstError = Object.values(data.errors)[0];
@@ -59,12 +65,17 @@ function PatientDashboard() {
         headers: getHeaders(),
       });
 
+      const userData = await userResponse.json();
+
       if (!userResponse.ok) {
-        throw new Error('Unable to load user information.');
+        throw new Error(
+          getErrorMessage(userData, 'Unable to load user information.')
+        );
       }
 
-      const userData = await userResponse.json();
       const user = userData.user;
+
+      setCurrentUserId(user.id);
 
       const fullName =
         `${user.first_name || ''} ${user.last_name || ''}`.trim();
@@ -76,11 +87,14 @@ function PatientDashboard() {
         { headers: getHeaders() }
       );
 
+      const postsData = await postsResponse.json();
+
       if (!postsResponse.ok) {
-        throw new Error('Unable to fetch staff posts.');
+        throw new Error(
+          getErrorMessage(postsData, 'Unable to fetch staff posts.')
+        );
       }
 
-      const postsData = await postsResponse.json();
       setPosts(postsData.posts || []);
 
     } catch (err) {
@@ -183,7 +197,7 @@ function PatientDashboard() {
 
       setPosts((previous) =>
         previous.map((post) =>
-          post.post_id === postId
+          String(post.post_id) === String(postId)
             ? {
                 ...post,
                 liked_by_me: data.liked,
@@ -198,7 +212,7 @@ function PatientDashboard() {
     }
   };
 
-  // HANDLE COMMENT INPUT
+  // COMMENT INPUT
   const handleCommentInput = (postId, value) => {
     setCommentInputs((previous) => ({
       ...previous,
@@ -296,6 +310,75 @@ function PatientDashboard() {
     }
   };
 
+  // OPEN DELETE CONFIRMATION
+  const confirmDeleteComment = (postId, comment) => {
+    if (String(comment.user_id) !== String(currentUserId)) {
+      return;
+    }
+
+    setCommentToDelete({
+      postId,
+      commentId: comment.id,
+      commentUserId: comment.user_id,
+    });
+  };
+
+  // DELETE COMMENT - OWN COMMENTS ONLY
+  const handleDeleteComment = async () => {
+    if (!commentToDelete) return;
+
+    const { postId, commentId, commentUserId } = commentToDelete;
+
+    if (String(commentUserId) !== String(currentUserId)) {
+      setCommentToDelete(null);
+      return;
+    }
+
+    if (deletingComments[commentId]) return;
+
+    setDeletingComments((previous) => ({
+      ...previous,
+      [commentId]: true,
+    }));
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/patient/posts/${postId}/comments/${commentId}`,
+        {
+          method: 'DELETE',
+          headers: getHeaders(),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(data, 'Unable to delete comment.')
+        );
+      }
+
+      setComments((previous) => ({
+        ...previous,
+        [postId]: (previous[postId] || []).filter(
+          (comment) => String(comment.id) !== String(commentId)
+        ),
+      }));
+
+      setCommentToDelete(null);
+
+    } catch (err) {
+      console.error('Delete comment error:', err);
+      alert(err.message || 'Unable to delete comment.');
+
+    } finally {
+      setDeletingComments((previous) => ({
+        ...previous,
+        [commentId]: false,
+      }));
+    }
+  };
+
   // FORMAT DATE
   const formatDate = (date) => {
     if (!date) return '';
@@ -319,11 +402,12 @@ function PatientDashboard() {
     return `${API_URL}/storage/${image}`;
   };
 
-  // CLOSE PHOTO WITH ESCAPE KEY
+  // CLOSE MODALS WITH ESCAPE
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setSelectedImage(null);
+        setCommentToDelete(null);
       }
     };
 
@@ -466,15 +550,41 @@ function PatientDashboard() {
                           className="dashboard-comment"
                           key={comment.id}
                         >
-                          <strong>
-                            {comment.user_name || 'Patient'}
-                          </strong>
+
+                          <div className="dashboard-comment-header">
+
+                            <strong>
+                              {comment.user_name || 'Patient'}
+                            </strong>
+
+                            {/* DELETE BUTTON FOR OWN COMMENT ONLY */}
+                            {currentUserId !== null &&
+                              String(comment.user_id) === String(currentUserId) && (
+                                <button
+                                  type="button"
+                                  className="dashboard-delete-comment"
+                                  onClick={() =>
+                                    confirmDeleteComment(
+                                      post.post_id,
+                                      comment
+                                    )
+                                  }
+                                  disabled={!!deletingComments[comment.id]}
+                                  title="Delete your comment"
+                                >
+                                  <i className="fa-solid fa-trash"></i>
+                                  {' '}Delete
+                                </button>
+                              )}
+
+                          </div>
 
                           <p>{comment.comment}</p>
 
                           <small>
                             {formatDate(comment.created_at)}
                           </small>
+
                         </div>
                       ))
                     )}
@@ -555,6 +665,59 @@ function PatientDashboard() {
             alt="Full size DentalSmart post"
             onClick={(e) => e.stopPropagation()}
           />
+        </div>
+      )}
+
+      {/* DELETE COMMENT CONFIRMATION MODAL */}
+      {commentToDelete && (
+        <div
+          className="dashboard-delete-modal-overlay"
+          onClick={() => {
+            if (!deletingComments[commentToDelete.commentId]) {
+              setCommentToDelete(null);
+            }
+          }}
+        >
+          <div
+            className="dashboard-delete-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+
+            <div className="dashboard-delete-icon">
+              <i className="fa-solid fa-trash"></i>
+            </div>
+
+            <h3>Delete Comment?</h3>
+
+            <p>
+              Are you sure you want to delete your comment?
+              This action cannot be undone.
+            </p>
+
+            <div className="dashboard-delete-actions">
+
+              <button
+                type="button"
+                className="dashboard-cancel-delete"
+                onClick={() => setCommentToDelete(null)}
+                disabled={!!deletingComments[commentToDelete.commentId]}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="dashboard-confirm-delete"
+                onClick={handleDeleteComment}
+                disabled={!!deletingComments[commentToDelete.commentId]}
+              >
+                {deletingComments[commentToDelete.commentId]
+                  ? 'Deleting...'
+                  : 'Delete'}
+              </button>
+
+            </div>
+          </div>
         </div>
       )}
 

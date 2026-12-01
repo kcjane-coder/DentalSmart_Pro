@@ -12,6 +12,7 @@ function Login() {
   const [errorMessage, setErrorMessage] = useState('');
   const [errorField, setErrorField] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -99,6 +100,7 @@ function Login() {
       }
 
       navigate(destination, { replace: true });
+
     } catch (error) {
       console.error('Login error:', error);
 
@@ -106,14 +108,28 @@ function Login() {
         'Cannot connect to the server. Please make sure Laravel is running.'
       );
       setErrorField('general');
+
     } finally {
       setLoading(false);
     }
   }
 
+  // GOOGLE LOGIN
+  function handleGoogleLogin() {
+    setErrorMessage('');
+    setErrorField('');
+    setGoogleLoading(true);
+
+    const API_URL =
+      import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+
+    window.location.href = `${API_URL}/auth/google`;
+  }
+
   return (
     <main className="auth-container">
       <section className="login-card">
+
         <Link to="/" className="back-link">
           ← Back
         </Link>
@@ -145,7 +161,9 @@ function Login() {
           </p>
         )}
 
+        {/* EMAIL / PHONE LOGIN */}
         <form onSubmit={handleSubmit}>
+
           <div className="form-group">
             <label className="form-label" htmlFor="login">
               Email or Phone Number{' '}
@@ -234,16 +252,47 @@ function Login() {
           <button
             className="login-button"
             type="submit"
-            disabled={loading}
+            disabled={loading || googleLoading}
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
+
         </form>
+
+        {/* DIVIDER */}
+        <div className="login-divider">
+          <span>OR</span>
+        </div>
+
+        {/* GOOGLE LOGIN */}
+        <button
+          className="google-login-button"
+          type="button"
+          onClick={handleGoogleLogin}
+          disabled={loading || googleLoading}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 48 48"
+            aria-hidden="true"
+          >
+            <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.6-4.3 6v5h7c4-3.7 5.9-9 5.9-14.7z"/>
+            <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-7-5.1c-1.8 1.2-4 1.9-6.5 1.9-5.1 0-9.4-3.4-11-8H5.8v5.2C9.2 39.6 16 44 24 44z"/>
+            <path fill="#FBBC05" d="M13 28c-.5-1.2-.8-2.6-.8-4s.3-2.8.8-4v-5.2H5.8C4.3 17.7 3.5 20.8 3.5 24s.8 6.3 2.3 9.2L13 28z"/>
+            <path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.9-5.9C34.1 5.8 29.5 4 24 4 16 4 9.2 8.4 5.8 14.8L13 20c1.6-4.6 5.9-8 11-8z"/>
+          </svg>
+
+          {googleLoading
+            ? 'Connecting to Google...'
+            : 'Continue with Google'}
+        </button>
 
         <p className="auth-footer">
           Don't have an account?{' '}
           <Link to="/Register">Register</Link>
         </p>
+
       </section>
     </main>
   );

@@ -16,17 +16,18 @@ class User extends Authenticatable
     // MASS ASSIGNMENT
     // ========================================
 
-        protected $fillable = [
-            'first_name',
-            'last_name',
-            'email',
-            'phone_number',
-            'gender',
-            'date_of_birth',
-            'password',
-            'role',
-            'profile_photo_path',
-        ];
+       protected $fillable = [
+    'first_name',
+    'last_name',
+    'email',
+    'phone_number',
+    'gender',
+    'date_of_birth',
+    'password',
+    'role',
+    'profile_photo_path',
+    'google_id',
+];
 
 
     // ========================================
