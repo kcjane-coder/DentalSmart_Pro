@@ -30,6 +30,12 @@ use App\Http\Controllers\Api\AIAssistantController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminDentistController;
 use App\Http\Controllers\AdminStaffController;
+use App\Http\Controllers\AdminPatientController;
+
+// Staff
+use App\Http\Controllers\StaffPatientController;
+use App\Http\Controllers\Api\Staff\ReportsController;
+use App\Http\Controllers\Api\Staff\ServiceController;
 
 
 // ========================================
@@ -68,7 +74,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // PROFILE
     // ========================================
 
-    // GET PROFILE
     Route::get('/profile', function (Request $request) {
         return response()->json([
             'user' => $request->user()
@@ -76,7 +81,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
 
-    // UPDATE PROFILE INFORMATION
+    // UPDATE PROFILE
+
     Route::put('/profile', function (Request $request) {
 
         $validated = $request->validate([
@@ -116,7 +122,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
         $user = $request->user();
 
-        // Upload the new photo first
         $path = $request->file('profile_photo')
             ->store('profile-photos', 'public');
 
@@ -126,14 +131,12 @@ Route::middleware('auth:sanctum')->group(function () {
             ], 500);
         }
 
-        // Delete the previous photo after successful upload
         if ($user->profile_photo_path) {
             Storage::disk('public')->delete(
                 $user->profile_photo_path
             );
         }
 
-        // Save the new photo path
         $user->profile_photo_path = $path;
         $user->save();
 
@@ -171,6 +174,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:patient')->group(function () {
 
+        // GET ACTIVE DENTAL SERVICES
+        Route::get('/ai-services', [
+            AIAssistantController::class,
+            'services'
+        ]);
+
+        // AI CHAT AND APPOINTMENT BOOKING
         Route::post('/ai-book-assistant', [
             AIAssistantController::class,
             'chat'
@@ -247,6 +257,24 @@ Route::middleware('auth:sanctum')->group(function () {
         ->prefix('dentist')
         ->group(function () {
 
+            // DENTIST DASHBOARD
+
+            Route::get('/dashboard', [
+                AppointmentController::class,
+                'dentistDashboard'
+            ]);
+
+
+            // DENTIST PATIENTS
+
+            Route::get('/patients', [
+                AppointmentController::class,
+                'dentistPatients'
+            ]);
+
+
+            // DENTIST SCHEDULE MANAGEMENT
+
             Route::apiResource(
                 'schedules',
                 ScheduleController::class
@@ -263,6 +291,14 @@ Route::middleware('auth:sanctum')->group(function () {
         ->prefix('staff')
         ->group(function () {
 
+            // STAFF SCHEDULES
+
+            Route::get('/schedules', [
+                ScheduleController::class,
+                'staffIndex'
+            ]);
+
+
             // STAFF APPOINTMENTS
 
             Route::apiResource(
@@ -273,17 +309,86 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // STAFF PATIENTS
 
+            Route::get('/patients', [
+                StaffPatientController::class,
+                'index'
+            ]);
+
+            Route::post('/patients', [
+                StaffPatientController::class,
+                'store'
+            ]);
+
+            Route::get('/patients/{id}', [
+                StaffPatientController::class,
+                'show'
+            ]);
+
+
+            // STAFF POSTS - ACTIVE POSTS
+
+            Route::get('/posts', [
+                PostController::class,
+                'index'
+            ]);
+
+            Route::post('/posts', [
+                PostController::class,
+                'store'
+            ]);
+
+            Route::get('/posts/{postId}', [
+                PostController::class,
+                'show'
+            ]);
+
+            Route::put('/posts/{postId}', [
+                PostController::class,
+                'update'
+            ]);
+
+            Route::patch('/posts/{postId}', [
+                PostController::class,
+                'update'
+            ]);
+
+
+            // ARCHIVE POSTS
+
+            Route::post('/posts/{postId}/archive', [
+                PostController::class,
+                'archive'
+            ]);
+
+            Route::get('/archived-posts', [
+                PostController::class,
+                'archived'
+            ]);
+
+            Route::post('/archived-posts/{postId}/restore', [
+                PostController::class,
+                'restore'
+            ]);
+
+            Route::delete('/archived-posts/{postId}', [
+                PostController::class,
+                'forceDelete'
+            ]);
+
+
+            // STAFF REPORTS
+
+            Route::get('/reports', [
+                ReportsController::class,
+                'index'
+            ]);
+
+
+            // STAFF SERVICES CRUD
+
             Route::apiResource(
-                'patients',
-                PatientController::class
-            );
-
-
-            // STAFF POSTS MANAGEMENT
-
-            Route::apiResource(
-                'posts',
-                PostController::class
+                'services',
+                ServiceController::class
             );
 
         });
@@ -341,6 +446,24 @@ Route::middleware('auth:sanctum')->group(function () {
             ]);
 
 
+            // ADMIN PATIENTS
+
+            Route::get('/patients', [
+                StaffPatientController::class,
+                'index'
+            ]);
+
+            Route::post('/patients', [
+                StaffPatientController::class,
+                'store'
+            ]);
+
+            Route::get('/patients/{id}', [
+                StaffPatientController::class,
+                'show'
+            ]);
+
+
             // ADMIN DASHBOARD STATISTICS
 
             Route::get('/dashboard-stats', [
@@ -349,5 +472,25 @@ Route::middleware('auth:sanctum')->group(function () {
             ]);
 
         });
+
+
+    // ========================================
+    // NOTIFICATIONS
+    // ========================================
+
+    Route::get('/notifications', [
+        NotificationController::class,
+        'index'
+    ]);
+
+    Route::put('/notifications/{id}/read', [
+        NotificationController::class,
+        'markAsRead'
+    ]);
+
+    Route::patch('/notifications/read-all', [
+        NotificationController::class,
+        'markAllAsRead'
+    ]);
 
 });

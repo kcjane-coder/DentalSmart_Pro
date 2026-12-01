@@ -2,16 +2,20 @@
 import { useEffect, useState } from "react";
 import "../../App.css";
 
+const API_URL = "http://127.0.0.1:8000/api";
+
 function AppointmentHistory() {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   // =====================================
-  // FETCH REAL PATIENT APPOINTMENTS
+  // FETCH PATIENT APPOINTMENTS
   // =====================================
 
   const fetchAppointments = async () => {
@@ -28,7 +32,7 @@ function AppointmentHistory() {
       setErrorMessage("");
 
       const response = await fetch(
-        "http://127.0.0.1:8000/api/patient/appointments",
+        `${API_URL}/patient/appointments`,
         {
           method: "GET",
           headers: {
@@ -47,11 +51,9 @@ function AppointmentHistory() {
       }
 
       setAppointments(data.appointments || []);
-
     } catch (error) {
       console.error("Appointment history error:", error);
       setErrorMessage(error.message);
-
     } finally {
       setLoading(false);
     }
@@ -62,13 +64,31 @@ function AppointmentHistory() {
   }, []);
 
   // =====================================
+  // SUCCESS MESSAGE AUTO HIDE
+  // =====================================
+
+  useEffect(() => {
+    if (!successMessage) return;
+
+    const timer = setTimeout(() => {
+      setSuccessMessage("");
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [successMessage]);
+
+  // =====================================
   // FORMAT DATE
   // =====================================
 
   const formatDate = (date) => {
     if (!date) return "N/A";
 
-    const parsedDate = new Date(date + "T00:00:00");
+    const parsedDate = new Date(
+      `${String(date).substring(0, 10)}T00:00:00`
+    );
+
+    if (Number.isNaN(parsedDate.getTime())) return "N/A";
 
     return parsedDate.toLocaleDateString("en-US", {
       year: "numeric",
@@ -84,7 +104,7 @@ function AppointmentHistory() {
   const formatTime = (time) => {
     if (!time) return "N/A";
 
-    const [hours, minutes] = time.split(":");
+    const [hours, minutes] = String(time).split(":");
 
     const date = new Date();
     date.setHours(Number(hours), Number(minutes), 0);
@@ -96,6 +116,170 @@ function AppointmentHistory() {
   };
 
   // =====================================
+  // GET APPOINTMENT DATE AND TIME
+  // =====================================
+
+  const getAppointmentDateTime = (appointment) => {
+    const date = String(
+      appointment.appointment_date || ""
+    ).substring(0, 10);
+
+    const time = String(
+      appointment.appointment_time || ""
+    );
+
+    if (!date || !time) return null;
+
+    const appointmentDateTime = new Date(
+      `${date}T${time}`
+    );
+
+    if (Number.isNaN(appointmentDateTime.getTime())) {
+      return null;
+    }
+
+    return appointmentDateTime;
+  };
+
+  // =====================================
+  // CHECK 24-HOUR CANCELLATION RULE
+  // =====================================
+
+  const canPatientCancel = (appointment) => {
+    const status = String(
+      appointment.status || ""
+    ).toLowerCase();
+
+    // Only pending and approved appointments
+    // can be cancelled by patients.
+    if (!["pending", "approved"].includes(status)) {
+      return false;
+    }
+
+    const appointmentDateTime =
+      getAppointmentDateTime(appointment);
+
+    if (!appointmentDateTime) return false;
+
+    const now = new Date();
+
+    const remainingTime =
+      appointmentDateTime.getTime() - now.getTime();
+
+    const twentyFourHours = 24 * 60 * 60 * 1000;
+
+    return remainingTime >= twentyFourHours;
+  };
+
+  // =====================================
+  // GET CANCELLATION MESSAGE
+  // =====================================
+
+  const getCancellationMessage = (appointment) => {
+    const appointmentDateTime =
+      getAppointmentDateTime(appointment);
+
+    if (!appointmentDateTime) {
+      return "Unable to determine the appointment schedule.";
+    }
+
+    const now = new Date();
+
+    if (appointmentDateTime <= now) {
+      return "This appointment has already started or passed.";
+    }
+
+    if (
+      String(appointment.status).toLowerCase() === "cancelled"
+    ) {
+      return "This appointment has already been cancelled.";
+    }
+
+    if (
+      !["pending", "approved"].includes(
+        String(appointment.status).toLowerCase()
+      )
+    ) {
+      return "This appointment can no longer be cancelled.";
+    }
+
+    return "Patient cancellation is only allowed at least 24 hours before the scheduled appointment.";
+  };
+
+  // =====================================
+  // CANCEL PATIENT APPOINTMENT
+  // =====================================
+
+  const cancelAppointment = async () => {
+    if (!selectedAppointment) return;
+
+    if (!canPatientCancel(selectedAppointment)) {
+      setErrorMessage(
+        getCancellationMessage(selectedAppointment)
+      );
+      return;
+    }
+
+    const appointmentId =
+      selectedAppointment.appointment_id;
+
+    if (!appointmentId) {
+      setErrorMessage("Appointment ID is missing.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Are you sure you want to cancel this appointment?"
+    );
+
+    if (!confirmed) return;
+
+    const token = sessionStorage.getItem("auth_token");
+
+    try {
+      setCancelling(true);
+      setErrorMessage("");
+      setSuccessMessage("");
+
+      const response = await fetch(
+        `${API_URL}/patient/appointments/${appointmentId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            status: "cancelled",
+          }),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to cancel appointment."
+        );
+      }
+
+      setSelectedAppointment(null);
+
+      setSuccessMessage(
+        "Your appointment has been successfully cancelled."
+      );
+
+      await fetchAppointments();
+    } catch (error) {
+      console.error("Cancel Appointment Error:", error);
+      setErrorMessage(error.message);
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  // =====================================
   // STATUS HELPERS
   // =====================================
 
@@ -104,6 +288,7 @@ function AppointmentHistory() {
 
     if (status === "completed") return "Completed";
     if (status === "cancelled") return "Cancelled";
+    if (status === "in_progress") return "In Progress";
 
     if (
       status === "pending" ||
@@ -114,7 +299,9 @@ function AppointmentHistory() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      const date = new Date(appointmentDate + "T00:00:00");
+      const date = new Date(
+        appointmentDate + "T00:00:00"
+      );
 
       if (date >= today) {
         return "Upcoming";
@@ -135,15 +322,18 @@ function AppointmentHistory() {
   const totalAppointments = appointments.length;
 
   const completedAppointments = appointments.filter(
-    (appointment) => getStatus(appointment) === "Completed"
+    (appointment) =>
+      getStatus(appointment) === "Completed"
   ).length;
 
   const upcomingAppointments = appointments.filter(
-    (appointment) => getStatus(appointment) === "Upcoming"
+    (appointment) =>
+      getStatus(appointment) === "Upcoming"
   ).length;
 
   const cancelledAppointments = appointments.filter(
-    (appointment) => getStatus(appointment) === "Cancelled"
+    (appointment) =>
+      getStatus(appointment) === "Cancelled"
   ).length;
 
   // =====================================
@@ -166,9 +356,15 @@ function AppointmentHistory() {
         "";
 
       const matchesSearch =
-        dentistName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        serviceName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        appointment.status?.toLowerCase().includes(searchTerm.toLowerCase());
+        dentistName
+          .toLowerCase()
+          .includes(searchTerm.toLowerCase()) ||
+        serviceName
+          .toLowerCase()
+          .includes(searchTerm.toLowerCase()) ||
+        appointment.status
+          ?.toLowerCase()
+          .includes(searchTerm.toLowerCase());
 
       const matchesStatus =
         filterStatus === "All" ||
@@ -189,12 +385,43 @@ function AppointmentHistory() {
 
       <div className="history-header">
         <div>
-          <h1>Appointment History</h1>
+          <h1>Appointments</h1>
           <p>
             Track and manage all your dental appointments.
           </p>
         </div>
       </div>
+
+      {/* SUCCESS MESSAGE */}
+
+      {successMessage && (
+        <div className="staff-dashboard-message success">
+          <i className="fa-solid fa-circle-check"></i>
+          {successMessage}
+        </div>
+      )}
+
+      {/* ERROR MESSAGE */}
+
+      {errorMessage && !loading && (
+        <div className="staff-dashboard-message error">
+          <i className="fa-solid fa-circle-exclamation"></i>
+          {errorMessage}
+
+          <button
+            type="button"
+            onClick={() => setErrorMessage("")}
+            style={{
+              marginLeft: "auto",
+              border: "none",
+              background: "transparent",
+              cursor: "pointer",
+            }}
+          >
+            <i className="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      )}
 
       {/* SUMMARY CARDS */}
 
@@ -270,7 +497,6 @@ function AppointmentHistory() {
         {/* FILTER BUTTONS */}
 
         <div className="history-filters">
-
           {["All", "Upcoming", "Completed", "Cancelled"].map(
             (status) => (
               <button
@@ -285,7 +511,6 @@ function AppointmentHistory() {
               </button>
             )
           )}
-
         </div>
 
         {/* LOADING */}
@@ -305,6 +530,7 @@ function AppointmentHistory() {
             <p>{errorMessage}</p>
 
             <button
+              type="button"
               className="history-view-btn"
               onClick={fetchAppointments}
             >
@@ -332,11 +558,8 @@ function AppointmentHistory() {
               </thead>
 
               <tbody>
-
                 {filteredAppointments.length > 0 ? (
-
                   filteredAppointments.map((appointment) => {
-
                     const dentistName = [
                       appointment.dentist_first_name,
                       appointment.dentist_last_name,
@@ -371,7 +594,9 @@ function AppointmentHistory() {
 
                         <td>
                           <span
-                            className={`history-status ${status.toLowerCase()}`}
+                            className={`history-status ${status
+                              .toLowerCase()
+                              .replace(/\s+/g, "-")}`}
                           >
                             {status}
                           </span>
@@ -392,18 +617,14 @@ function AppointmentHistory() {
                       </tr>
                     );
                   })
-
                 ) : (
-
                   <tr>
                     <td colSpan="6" className="history-empty">
                       <i className="fa-regular fa-calendar-xmark"></i>
                       <p>No appointment records found.</p>
                     </td>
                   </tr>
-
                 )}
-
               </tbody>
 
             </table>
@@ -416,12 +637,10 @@ function AppointmentHistory() {
       {/* APPOINTMENT DETAILS MODAL */}
 
       {selectedAppointment && (
-
         <div
           className="history-modal-overlay"
           onClick={() => setSelectedAppointment(null)}
         >
-
           <div
             className="history-modal"
             onClick={(e) => e.stopPropagation()}
@@ -487,18 +706,95 @@ function AppointmentHistory() {
 
             </div>
 
-            <button
-              type="button"
-              className="history-close-btn"
-              onClick={() => setSelectedAppointment(null)}
+            {/* PATIENT CANCELLATION RULE */}
+
+            {canPatientCancel(selectedAppointment) ? (
+              <div
+                style={{
+                  background: "#fff7ed",
+                  color: "#9a3412",
+                  padding: "12px",
+                  borderRadius: "8px",
+                  fontSize: "13px",
+                  marginTop: "15px",
+                }}
+              >
+                <i className="fa-solid fa-circle-info"></i>{" "}
+                You can cancel this appointment because it is at least
+                24 hours before your scheduled visit.
+              </div>
+            ) : (
+              ["pending", "approved"].includes(
+                String(selectedAppointment.status).toLowerCase()
+              ) && (
+                <div
+                  style={{
+                    background: "#fff1f2",
+                    color: "#be123c",
+                    padding: "12px",
+                    borderRadius: "8px",
+                    fontSize: "13px",
+                    marginTop: "15px",
+                  }}
+                >
+                  <i className="fa-solid fa-circle-exclamation"></i>{" "}
+                  {getCancellationMessage(selectedAppointment)}
+                </div>
+              )
+            )}
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: "10px",
+                marginTop: "20px",
+                flexWrap: "wrap",
+              }}
             >
-              Close
-            </button>
+              {/* CANCEL APPOINTMENT BUTTON */}
+
+              {canPatientCancel(selectedAppointment) && (
+                <button
+                  type="button"
+                  onClick={cancelAppointment}
+                  disabled={cancelling}
+                  style={{
+                    background: "#dc2626",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "8px",
+                    padding: "10px 16px",
+                    cursor: cancelling ? "not-allowed" : "pointer",
+                    opacity: cancelling ? 0.7 : 1,
+                  }}
+                >
+                  {cancelling ? (
+                    <>
+                      <i className="fa-solid fa-spinner fa-spin"></i>
+                      {" "}Cancelling...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-xmark"></i>
+                      {" "}Cancel Appointment
+                    </>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="history-close-btn"
+                onClick={() => setSelectedAppointment(null)}
+                disabled={cancelling}
+              >
+                Close
+              </button>
+            </div>
 
           </div>
-
         </div>
-
       )}
 
     </div>

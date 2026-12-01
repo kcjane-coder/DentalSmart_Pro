@@ -1,186 +1,165 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 
-  import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 
+const API_URL = 'http://127.0.0.1:8000';
 
-  function AdminLayout() {
-    const navigate = useNavigate();
+function getStoredUser() {
+  try {
+    return JSON.parse(sessionStorage.getItem('user') || '{}');
+  } catch {
+    return {};
+  }
+}
 
-    // GET LOGGED-IN ADMIN
-    function getStoredUser() {
-      try {
-        return JSON.parse(sessionStorage.getItem('user') || '{}');
-      } catch {
-        return {};
+function getPhotoUrl(url) {
+  if (!url) return '';
+
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url;
+  }
+
+  return `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+function AdminLayout() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(getStoredUser);
+
+  // UPDATE SIDEBAR USER INFORMATION
+  useEffect(() => {
+    const updateUser = () => {
+      setUser(getStoredUser());
+    };
+
+    window.addEventListener('userUpdated', updateUser);
+
+    return () => {
+      window.removeEventListener('userUpdated', updateUser);
+    };
+  }, []);
+
+  // LOGOUT
+  async function handleLogout() {
+    const token = sessionStorage.getItem('auth_token');
+
+    try {
+      if (token) {
+        await fetch(`${API_URL}/api/logout`, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
       }
-    }
-
-    const user = getStoredUser();
-
-    // LOGOUT
-    const handleLogout = () => {
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
       sessionStorage.removeItem('auth_token');
       sessionStorage.removeItem('user');
 
       navigate('/Login', { replace: true });
-    };
+    }
+  }
 
-    // ACTIVE NAVIGATION
-    const navClass = ({ isActive }) =>
-      isActive ? 'admin-nav-link active' : 'admin-nav-link';
+  const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim();
 
-    const fullName =
-      `${user.first_name || ''} ${user.last_name || ''}`.trim();
+  return (
+    <div className="dentist-layout">
+      <aside className="dentist-sidebar">
 
-    return (
-      <div className="admin-layout">
-
-        {/* SIDEBAR */}
-        <aside className="admin-sidebar">
-
-          {/* BRAND */}
-          <div className="admin-brand">
-            <div className="admin-brand-icon">
+        {/* BRAND */}
+        <div className="dentist-brand">
+          <div className="dentist-brand-icon">
             <img
               src="https://i.pinimg.com/736x/4f/0c/05/4f0c05eb95fdfd934b44d297e988fc73.jpg"
               alt="DentalSmart Logo"
             />
           </div>
 
-            <div>
-              <h2>DentalSmart</h2>
-              <span>Administrator Panel</span>
-            </div>
+          <div>
+            <h2>DentalSmart</h2>
+            <span>Admin Panel</span>
           </div>
+        </div>
 
-          <p className="admin-menu-label">MAIN MENU</p>
+        {/* NAVIGATION */}
+        <nav className="staff-navigation">
 
-          {/* NAVIGATION */}
-          <nav className="admin-navigation">
+          <NavLink to="/admin/dashboard" className="staff-nav-link">
+            <i className="fa-solid fa-chart-pie"></i>
+            Dashboard
+          </NavLink>
 
-            <NavLink
-              to="/admin/dashboard"
-              className={navClass}
-            >
-              <i className="fa-solid fa-chart-pie"></i>
-              <span>Dashboard</span>
-            </NavLink>
+          <NavLink to="/admin/users" className="staff-nav-link">
+            <i className="fa-solid fa-users"></i>
+            Users
+          </NavLink>
 
-            <NavLink
-              to="/admin/users"
-              className={navClass}
-            >
-              <i className="fa-solid fa-users"></i>
-              <span>Users</span>
-            </NavLink>
+          <NavLink to="/admin/dentists" className="staff-nav-link">
+            <i className="fa-solid fa-tooth"></i>
+            Dentists
+          </NavLink>
 
-            <NavLink
-              to="/admin/dentists"
-              className={navClass}
-            >
-              <i className="fa-solid fa-tooth"></i>
-              <span>Dentists</span>
-            </NavLink>
+          <NavLink to="/admin/staff" className="staff-nav-link">
+            <i className="fa-solid fa-user-tie"></i>
+            Staff
+          </NavLink>
 
-            <NavLink
-              to="/admin/staff"
-              className={navClass}
-            >
-              <i className="fa-solid fa-user-tie"></i>
-              <span>Staff</span>
-            </NavLink>
+          <NavLink to="/admin/patients" className="staff-nav-link">
+            <i className="fa-solid fa-user-group"></i>
+            Patients
+          </NavLink>
 
-            <NavLink
-              to="/admin/patients"
-              className={navClass}
-            >
-              <i className="fa-solid fa-user-group"></i>
-              <span>Patients</span>
-            </NavLink>
+          <NavLink to="/admin/profile" className="staff-nav-link">
+            <i className="fa-solid fa-user-gear"></i>
+            Profile
+          </NavLink>
 
-            <NavLink
-              to="/admin/schedules"
-              className={navClass}
-            >
-              <i className="fa-solid fa-calendar-days"></i>
-              <span>Schedules</span>
-            </NavLink>
+        </nav>
 
-            <NavLink
-              to="/admin/appointments"
-              className={navClass}
-            >
-              <i className="fa-solid fa-calendar-check"></i>
-              <span>Appointments</span>
-            </NavLink>
+        {/* SIDEBAR USER */}
+        <div className="admin-sidebar-bottom">
 
-            {/* CONTENT AND ANALYTICS */}
-            <p className="admin-menu-label secondary-label">
-              CONTENT & ANALYTICS
-            </p>
+          <div className="admin-user">
 
-            <NavLink
-              to="/admin/reports"
-              className={navClass}
-            >
-              <i className="fa-solid fa-chart-column"></i>
-              <span>Reports & Export</span>
-            </NavLink>
+            <div className="admin-user-avatar">
+             {user.profile_photo_url ? (
+                <img
+                  src={getPhotoUrl(user.profile_photo_url)}
+                  alt="Patient Profile"
+                  key={user.profile_photo_url}
+                />
 
-            <NavLink
-              to="/admin/profile"
-              className={navClass}
-            >
-              <i className="fa-solid fa-user-gear"></i>
-              <span>Profile</span>
-            </NavLink>
-
-          </nav>
-
-          {/* SIDEBAR BOTTOM */}
-          <div className="admin-sidebar-bottom">
-
-            {/* ADMIN INFORMATION */}
-            <div className="admin-user">
-
-              <div className="admin-user-avatar">
-                {user.profile_photo_url ? (
-                  <img
-                    src={
-                      user.profile_photo_url.startsWith('http')
-                        ? user.profile_photo_url
-                        : `http://127.0.0.1:8000${user.profile_photo_url.startsWith('/') ? '' : '/'}${user.profile_photo_url}`
-                    }
-                    alt="Admin Profile"
-                  />
-                ) : (
-                  <i className="fa-solid fa-user-shield"></i>
-                )}
-              </div>
-
-              <div>
-                <strong title={fullName}>
-                  {fullName || 'Admin User'}
-                </strong>
-
-                <span>{user.role || 'Admin'}</span>
-              </div>
-
+              ) : (
+                <i className="fa-solid fa-user"></i>
+              )}
             </div>
 
-            {/* LOGOUT */}
-            <button
-              type="button"
-              className="logout-link"
-              onClick={handleLogout}
-            >
-              <i className="fa-solid fa-right-from-bracket"></i>
-              Log Out
-            </button>
+            <div className="admin-user-details">
+              <strong title={fullName}>
+                {fullName || 'Patient User'}
+              </strong>
+
+              <span>{user.role || 'Patient'}</span>
+            </div>
 
           </div>
-        </aside>
 
-        {/* MAIN CONTENT */}
+          <button
+            type="button"
+            className="logout-link"
+            onClick={handleLogout}
+          >
+            <i className="fa-solid fa-right-from-bracket"></i>
+            <span>Logout</span>
+          </button>
+
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT */}
         <main className="admin-main">
 
           {/* TOPBAR */}
@@ -197,13 +176,11 @@
 
           </header>
 
-          {/* PAGE CONTENT */}
-          <Outlet />
+        <Outlet />
 
-        </main>
+      </main>
+    </div>
+  );
+}
 
-      </div>
-    );
-  }
-
-  export default AdminLayout;
+export default AdminLayout;

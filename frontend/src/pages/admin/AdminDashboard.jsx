@@ -1,10 +1,7 @@
+
 import React, { useEffect, useState } from "react";
 
 function AdminDashboard() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterStatus, setFilterStatus] = useState("All");
-  const [selectedAppointment, setSelectedAppointment] = useState(null);
-
   // DATABASE STATISTICS
   const [totalPatients, setTotalPatients] = useState(0);
   const [totalStaff, setTotalStaff] = useState(0);
@@ -58,91 +55,6 @@ function AdminDashboard() {
     fetchDashboardStats();
   }, []);
 
-  // SAMPLE APPOINTMENTS
-  const [appointments, setAppointments] = useState([
-    {
-      id: 1,
-      time: "09:00",
-      patient: "Michael Brown",
-      treatment: "General Checkup & Cleaning",
-      dentist: "Dr. Sarah Jenkins",
-      status: "Completed",
-    },
-    {
-      id: 2,
-      time: "10:30",
-      patient: "Emma Watson",
-      treatment: "Root Canal Treatment",
-      dentist: "Dr. Sarah Jenkins",
-      status: "Upcoming",
-    },
-    {
-      id: 3,
-      time: "01:15",
-      patient: "David Miller",
-      treatment: "Teeth Whitening",
-      dentist: "Dr. Robert Chen",
-      status: "Upcoming",
-    },
-    {
-      id: 4,
-      time: "03:00",
-      patient: "Sophia Martinez",
-      treatment: "Tooth Extraction",
-      dentist: "Dr. Maria Santos",
-      status: "Upcoming",
-    },
-  ]);
-
-  // RECENT ACTIVITIES
-  const [activities, setActivities] = useState([
-    {
-      id: 1,
-      message: "Patient Michael Brown checked in",
-      time: "10 minutes ago",
-      color: "green",
-    },
-    {
-      id: 2,
-      message: "Dental chart updated for Emma Watson",
-      time: "45 minutes ago",
-      color: "blue",
-    },
-    {
-      id: 3,
-      message: "New appointment scheduled",
-      time: "1 hour ago",
-      color: "orange",
-    },
-  ]);
-
-  const today = new Date().toLocaleDateString("en-US", {
-    month: "long",
-    day: "2-digit",
-    year: "numeric",
-  });
-
-  const completedCount = appointments.filter(
-    (appointment) => appointment.status === "Completed"
-  ).length;
-
-  const upcomingCount = appointments.filter(
-    (appointment) => appointment.status === "Upcoming"
-  ).length;
-
-  // SEARCH AND FILTER APPOINTMENTS
-  const filteredAppointments = appointments.filter((appointment) => {
-    const matchesSearch =
-      appointment.patient.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      appointment.dentist.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      appointment.treatment.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesStatus =
-      filterStatus === "All" || appointment.status === filterStatus;
-
-    return matchesSearch && matchesStatus;
-  });
-
   // DASHBOARD STATISTICS
   const stats = [
     {
@@ -175,32 +87,6 @@ function AdminDashboard() {
     },
   ];
 
-  // UPDATE APPOINTMENT STATUS
-  const toggleAppointmentStatus = (id) => {
-    const appointment = appointments.find((item) => item.id === id);
-
-    if (!appointment) return;
-
-    const newStatus =
-      appointment.status === "Completed" ? "Upcoming" : "Completed";
-
-    setAppointments((previous) =>
-      previous.map((item) =>
-        item.id === id ? { ...item, status: newStatus } : item
-      )
-    );
-
-    setActivities((previous) => [
-      {
-        id: Date.now(),
-        message: `${appointment.patient}'s appointment marked as ${newStatus}`,
-        time: "Just now",
-        color: newStatus === "Completed" ? "green" : "orange",
-      },
-      ...previous,
-    ]);
-  };
-
   return (
     <div className="admin-dashboard">
 
@@ -208,16 +94,17 @@ function AdminDashboard() {
       <div className="admin-welcome-banner">
         <div>
           <h2>Good day, Administrator!</h2>
-          <p>Here's what's happening in your dental clinic today.</p>
+          <p>Here's your dental clinic administration overview.</p>
         </div>
+
         <i className="fa-solid fa-tooth"></i>
       </div>
 
       {/* ANNOUNCEMENT */}
       <div className="admin-announcement">
         <i className="fa-solid fa-circle-check"></i>
-        You have <strong>{appointments.length} appointments</strong> scheduled
-        for today. {upcomingCount} upcoming and {completedCount} completed.
+        Welcome to the DentalSmart Administration Dashboard.
+        Manage users, dentists, staff, and patient records efficiently.
       </div>
 
       {/* STATISTICS */}
@@ -225,8 +112,12 @@ function AdminDashboard() {
         {stats.map((stat) => (
           <div className="admin-stat-card" key={stat.label}>
             <div>
-              <span className="admin-stat-label">{stat.label}</span>
+              <span className="admin-stat-label">
+                {stat.label}
+              </span>
+
               <h2>{stat.value}</h2>
+
               <p className={`admin-stat-note ${stat.color}`}>
                 {stat.note}
               </p>
@@ -242,101 +133,41 @@ function AdminDashboard() {
       {/* DASHBOARD COLUMNS */}
       <div className="admin-dashboard-columns">
 
-        {/* APPOINTMENTS */}
+        {/* ADMIN ACTIONS - LEFT COLUMN */}
         <section className="admin-panel admin-schedule-panel">
 
           <div className="admin-panel-heading">
             <div>
-              <h3>Today's Schedule</h3>
-              <p>{today}</p>
+              <h3>Admin Actions</h3>
+              <p>System Management</p>
             </div>
 
-            <a href="/admin/appointments">Manage All</a>
+            <a href="/admin/profile">View Profile</a>
           </div>
 
-          {/* SEARCH AND FILTER */}
-          <div className="admin-appointment-filters">
-            <input
-              type="search"
-              placeholder="Search patient, dentist, or treatment..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+          {/* ADMIN QUICK ACTIONS */}
+          <div className="admin-quick-actions">
 
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-            >
-              <option value="All">All Status</option>
-              <option value="Upcoming">Upcoming</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
+            <a href="/admin/users">
+              <i className="fa-solid fa-users"></i>
+              Manage Users
+            </a>
 
-          {/* APPOINTMENT LIST */}
-          <div className="admin-appointment-list">
-            {filteredAppointments.length > 0 ? (
-              filteredAppointments.map((appointment) => (
-                <div
-                  className="admin-appointment-row"
-                  key={appointment.id}
-                >
-                  <div className="admin-appointment-time">
-                    {appointment.time}
-                  </div>
+            <a href="/admin/dentists">
+              <i className="fa-solid fa-tooth"></i>
+              Manage Dentists
+            </a>
 
-                  <div className="admin-appointment-details">
-                    <strong>{appointment.patient}</strong>
-                    <span>
-                      {appointment.treatment} • {appointment.dentist}
-                    </span>
-                  </div>
+            <a href="/admin/staff">
+              <i className="fa-solid fa-user-tie"></i>
+              Manage Staff
+            </a>
 
-                  <span
-                    className={`admin-appointment-status ${appointment.status.toLowerCase()}`}
-                  >
-                    {appointment.status}
-                  </span>
+            <a href="/admin/patients">
+              <i className="fa-solid fa-user-group"></i>
+              Manage Patients
+            </a>
 
-                  <div className="admin-appointment-actions">
-                    <button
-                      type="button"
-                      title="View appointment details"
-                      onClick={() =>
-                        setSelectedAppointment(appointment)
-                      }
-                    >
-                      <i className="fa-solid fa-eye"></i>
-                    </button>
-
-                    <button
-                      type="button"
-                      title={
-                        appointment.status === "Completed"
-                          ? "Mark as upcoming"
-                          : "Mark as completed"
-                      }
-                      onClick={() =>
-                        toggleAppointmentStatus(appointment.id)
-                      }
-                    >
-                      <i className="fa-solid fa-check"></i>
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="admin-no-appointments">
-                <i className="fa-solid fa-calendar-xmark"></i>
-                <p>No appointments found.</p>
-              </div>
-            )}
-          </div>
-
-          <div className="admin-appointment-summary">
-            <span>Total: {appointments.length}</span>
-            <span>Upcoming: {upcomingCount}</span>
-            <span>Completed: {completedCount}</span>
           </div>
 
         </section>
@@ -344,112 +175,48 @@ function AdminDashboard() {
         {/* RIGHT COLUMN */}
         <div className="admin-right-column">
 
-          {/* QUICK ACTIONS */}
-          <section className="admin-panel">
-            <h3>Quick Actions</h3>
-
-            <div className="admin-quick-actions">
-
-              <a href="/admin/appointments">
-                <i className="fa-solid fa-calendar-plus"></i>
-                Book Visit
-              </a>
-
-              <a href="/admin/patients">
-                <i className="fa-solid fa-user-plus"></i>
-                New Patient
-              </a>
-
-              <a href="/admin/patients">
-                <i className="fa-solid fa-tooth"></i>
-                Dental Chart
-              </a>
-
-              <a href="/admin/reports">
-                <i className="fa-solid fa-file-medical"></i>
-                Reports
-              </a>
-
-            </div>
-          </section>
-
-          {/* RECENT ACTIVITY */}
+          {/* ADMINISTRATIVE INFORMATION */}
           <section className="admin-panel admin-activity-panel">
-            <h3>Recent Clinic Activity</h3>
 
-            {activities.map((activity) => (
-              <div className="admin-activity-item" key={activity.id}>
-                <span className={`activity-dot ${activity.color}`}></span>
+            <h3>Administrative Information</h3>
 
-                <div>
-                  <strong>{activity.message}</strong>
-                  <small>{activity.time}</small>
-                </div>
+            <div className="admin-activity-item">
+              <span className="activity-dot green"></span>
+
+              <div>
+                <strong>User Account Management</strong>
+                <small>
+                  Manage registered system users and account roles.
+                </small>
               </div>
-            ))}
+            </div>
+
+            <div className="admin-activity-item">
+              <span className="activity-dot blue"></span>
+
+              <div>
+                <strong>Dentist Account Management</strong>
+                <small>
+                  Maintain dentist account information and records.
+                </small>
+              </div>
+            </div>
+
+            <div className="admin-activity-item">
+              <span className="activity-dot orange"></span>
+
+              <div>
+                <strong>Staff Account Management</strong>
+                <small>
+                  Maintain staff accounts and system access.
+                </small>
+              </div>
+            </div>
+
           </section>
 
         </div>
       </div>
-
-      {/* APPOINTMENT DETAILS MODAL */}
-      {selectedAppointment && (
-        <div
-          className="admin-modal-overlay"
-          onClick={() => setSelectedAppointment(null)}
-        >
-          <div
-            className="admin-appointment-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="admin-modal-heading">
-              <h3>Appointment Details</h3>
-
-              <button
-                type="button"
-                onClick={() => setSelectedAppointment(null)}
-              >
-                &times;
-              </button>
-            </div>
-
-            <div className="admin-modal-details">
-              <p>
-                <strong>Patient:</strong>{" "}
-                {selectedAppointment.patient}
-              </p>
-
-              <p>
-                <strong>Time:</strong>{" "}
-                {selectedAppointment.time}
-              </p>
-
-              <p>
-                <strong>Treatment:</strong>{" "}
-                {selectedAppointment.treatment}
-              </p>
-
-              <p>
-                <strong>Dentist:</strong>{" "}
-                {selectedAppointment.dentist}
-              </p>
-
-              <p>
-                <strong>Status:</strong>{" "}
-                {selectedAppointment.status}
-              </p>
-            </div>
-
-            <button
-              className="admin-modal-close"
-              type="button"
-              onClick={() => setSelectedAppointment(null)}
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
 
     </div>
   );

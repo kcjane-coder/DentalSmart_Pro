@@ -125,6 +125,8 @@ function AdminStaff() {
         last_name: '',
         email: '',
         phone_number: '',
+        Gender: '',
+        DOB: '',
         password: '',
         password_confirmation: '',
         position: '',
@@ -152,12 +154,16 @@ function AdminStaff() {
 
     const email = (user.email || '').toLowerCase();
     const phone = (user.phone_number || '').toLowerCase();
+    const gender = (member.gender || '').toLowerCase();
+    const DOB = (member.DOB || '').toLowerCase();
     const position = (member.position || '').toLowerCase();
 
     return (
       fullName.includes(search) ||
       email.includes(search) ||
       phone.includes(search) ||
+      gender.includes(search) ||
+      DOB.includes(search) ||
       position.includes(search) ||
       String(member.staff_id || member.id || '').includes(search)
     );
@@ -239,6 +245,32 @@ function AdminStaff() {
                   onChange={handleChange}
                 />
               </div>
+
+              <div className="profile-form-group">
+              <label>Gender</label>
+
+              <select
+                name="gender"
+                value={form.gender}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Select Gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Prefer not to say">Prefer not to say</option>
+              </select>
+            </div>
+
+              <div>
+                <label>Date of Birth</label>
+                <input
+                  name="DOB"
+                  value={form.DOB}
+                  onChange={handleChange}
+                />
+              </div>
+
 
               <div>
                 <label>Password</label>

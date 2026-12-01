@@ -10,14 +10,23 @@ function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorField, setErrorField] = useState('');
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setErrorMessage('');
+    setErrorField('');
 
-    if (!login.trim() || !password) {
-      setErrorMessage('Please enter your email/phone number and password.');
+    if (!login.trim()) {
+      setErrorMessage('Please enter your email or phone number.');
+      setErrorField('login');
+      return;
+    }
+
+    if (!password) {
+      setErrorMessage('Please enter your password.');
+      setErrorField('password');
       return;
     }
 
@@ -28,6 +37,7 @@ function Login() {
       setErrorMessage(
         'Enter a valid email address or 11-digit phone number starting with 09.'
       );
+      setErrorField('login');
       return;
     }
 
@@ -53,17 +63,18 @@ function Login() {
 
       if (!response.ok) {
         setErrorMessage(
-          data.message || 'Invalid email/phone number or password.'
+          data.message || 'The password you entered is incorrect.'
         );
+        setErrorField('password');
         return;
       }
 
       if (!data.token || !data.user) {
         setErrorMessage('Invalid server response. Please try again.');
+        setErrorField('general');
         return;
       }
 
-      // Save authentication per browser tab
       sessionStorage.setItem('auth_token', data.token);
       sessionStorage.setItem('user', JSON.stringify(data.user));
 
@@ -83,6 +94,7 @@ function Login() {
         setErrorMessage(
           'Invalid user role. Please contact the administrator.'
         );
+        setErrorField('general');
         return;
       }
 
@@ -93,6 +105,7 @@ function Login() {
       setErrorMessage(
         'Cannot connect to the server. Please make sure Laravel is running.'
       );
+      setErrorField('general');
     } finally {
       setLoading(false);
     }
@@ -125,11 +138,9 @@ function Login() {
           </p>
         )}
 
-        {errorMessage && (
+        {errorField === 'general' && errorMessage && (
           <p className="error-message" role="alert">
-            <span className="error-icon" aria-hidden="true">
-              ⓘ
-            </span>
+            <span className="error-icon" aria-hidden="true">ⓘ</span>
             {errorMessage}
           </p>
         )}
@@ -142,16 +153,31 @@ function Login() {
             </label>
 
             <input
-              className="form-input"
+              className={`form-input ${
+                errorField === 'login' ? 'input-error' : ''
+              }`}
               type="text"
               id="login"
               name="login"
               placeholder="Enter your email or phone number"
               value={login}
-              onChange={(event) => setLogin(event.target.value)}
+              onChange={(event) => {
+                setLogin(event.target.value);
+                if (errorField === 'login') {
+                  setErrorMessage('');
+                  setErrorField('');
+                }
+              }}
               autoComplete="username"
               required
             />
+
+            {errorField === 'login' && errorMessage && (
+              <p className="error-message" role="alert">
+                <span className="error-icon" aria-hidden="true">ⓘ</span>
+                {errorMessage}
+              </p>
+            )}
           </div>
 
           <div className="form-group">
@@ -162,13 +188,21 @@ function Login() {
 
             <div className="password-wrapper">
               <input
-                className="form-input"
+                className={`form-input ${
+                  errorField === 'password' ? 'input-error' : ''
+                }`}
                 type={showPassword ? 'text' : 'password'}
                 id="login-password"
                 name="password"
                 placeholder="Enter your password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (errorField === 'password') {
+                    setErrorMessage('');
+                    setErrorField('');
+                  }
+                }}
                 autoComplete="current-password"
                 required
               />
@@ -182,6 +216,13 @@ function Login() {
                 {showPassword ? 'Hide' : 'Show'}
               </button>
             </div>
+
+            {errorField === 'password' && errorMessage && (
+              <p className="error-message" role="alert">
+                <span className="error-icon" aria-hidden="true">ⓘ</span>
+                {errorMessage}
+              </p>
+            )}
           </div>
 
           <div className="forgot-password">

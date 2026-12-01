@@ -17,14 +17,15 @@ function PatientDashboard() {
   const [submittingComments, setSubmittingComments] = useState({});
   const [error, setError] = useState('');
 
+  // FULL PHOTO VIEWER
+  const [selectedImage, setSelectedImage] = useState(null);
+
   const getHeaders = () => ({
     Accept: 'application/json',
     Authorization: `Bearer ${sessionStorage.getItem('auth_token')}`,
   });
 
-  // ========================================
-  // GET ERROR MESSAGE FROM API
-  // ========================================
+  // GET ERROR MESSAGE
   const getErrorMessage = (data, fallback) => {
     if (data?.errors) {
       const firstError = Object.values(data.errors)[0];
@@ -37,9 +38,7 @@ function PatientDashboard() {
     return data?.message || fallback;
   };
 
-  // ========================================
   // LOAD DASHBOARD
-  // ========================================
   useEffect(() => {
     fetchDashboardData();
   }, []);
@@ -92,12 +91,9 @@ function PatientDashboard() {
     }
   };
 
-  // ========================================
   // LOAD COMMENTS
-  // ========================================
   const fetchComments = async (postId, forceRefresh = false) => {
     if (commentsLoading[postId]) return;
-
     if (commentsLoaded[postId] && !forceRefresh) return;
 
     setCommentsLoading((previous) => ({
@@ -152,9 +148,7 @@ function PatientDashboard() {
     }
   };
 
-  // ========================================
   // OPEN / CLOSE COMMENTS
-  // ========================================
   const toggleComments = async (postId) => {
     const willOpen = !showComments[postId];
 
@@ -168,9 +162,7 @@ function PatientDashboard() {
     }
   };
 
-  // ========================================
   // LIKE / UNLIKE
-  // ========================================
   const handleLike = async (postId) => {
     try {
       const response = await fetch(
@@ -206,9 +198,7 @@ function PatientDashboard() {
     }
   };
 
-  // ========================================
   // HANDLE COMMENT INPUT
-  // ========================================
   const handleCommentInput = (postId, value) => {
     setCommentInputs((previous) => ({
       ...previous,
@@ -221,13 +211,10 @@ function PatientDashboard() {
     }));
   };
 
-  // ========================================
   // SUBMIT COMMENT
-  // ========================================
   const handleComment = async (postId) => {
     const commentText = (commentInputs[postId] || '').trim();
 
-    // Prevent empty comments
     if (!commentText) {
       setCommentErrors((previous) => ({
         ...previous,
@@ -236,7 +223,6 @@ function PatientDashboard() {
       return;
     }
 
-    // Prevent duplicate submission
     if (submittingComments[postId]) return;
 
     setSubmittingComments((previous) => ({
@@ -276,7 +262,6 @@ function PatientDashboard() {
         throw new Error('Comment was saved, but the response was invalid.');
       }
 
-      // Display the new comment immediately
       setComments((previous) => ({
         ...previous,
         [postId]: [
@@ -285,7 +270,6 @@ function PatientDashboard() {
         ],
       }));
 
-      // Clear input after successful submission
       setCommentInputs((previous) => ({
         ...previous,
         [postId]: '',
@@ -312,9 +296,7 @@ function PatientDashboard() {
     }
   };
 
-  // ========================================
   // FORMAT DATE
-  // ========================================
   const formatDate = (date) => {
     if (!date) return '';
 
@@ -328,9 +310,7 @@ function PatientDashboard() {
     });
   };
 
-  // ========================================
   // IMAGE URL
-  // ========================================
   const getImageUrl = (image) => {
     if (!image) return null;
 
@@ -339,9 +319,22 @@ function PatientDashboard() {
     return `${API_URL}/storage/${image}`;
   };
 
-  // ========================================
+  // CLOSE PHOTO WITH ESCAPE KEY
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setSelectedImage(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
   // DASHBOARD UI
-  // ========================================
   return (
     <div className="dashboard-page">
 
@@ -375,12 +368,12 @@ function PatientDashboard() {
 
                 <div className="dashboard-dentist-info">
                   <h3>
-                    DentalSmart 
+                    DentalSmart
                     <i className="fa-solid fa-circle-check dashboard-verified"></i>
                   </h3>
 
                   <p>
-                    DentalSmart 
+                    DentalSmart
                     {post.created_at && ` • ${formatDate(post.created_at)}`}
                   </p>
                 </div>
@@ -391,12 +384,16 @@ function PatientDashboard() {
                 <p>{post.caption}</p>
               </div>
 
-              {/* IMAGE */}
+              {/* CLICKABLE IMAGE */}
               {post.image && (
                 <div className="dashboard-post-image">
                   <img
                     src={getImageUrl(post.image)}
                     alt="DentalSmart staff post"
+                    onClick={() =>
+                      setSelectedImage(getImageUrl(post.image))
+                    }
+                    title="Click to view full photo"
                   />
                 </div>
               )}
@@ -537,6 +534,30 @@ function PatientDashboard() {
         )}
 
       </div>
+
+      {/* FULL SCREEN PHOTO VIEWER */}
+      {selectedImage && (
+        <div
+          className="dashboard-image-modal"
+          onClick={() => setSelectedImage(null)}
+        >
+          <button
+            type="button"
+            className="dashboard-image-close"
+            onClick={() => setSelectedImage(null)}
+            aria-label="Close full photo"
+          >
+            <i className="fa-solid fa-xmark"></i>
+          </button>
+
+          <img
+            src={selectedImage}
+            alt="Full size DentalSmart post"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+
     </div>
   );
 }

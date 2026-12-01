@@ -67,107 +67,78 @@ function DentistLayout() {
     `${user.first_name || ''} ${user.last_name || ''}`.trim();
 
   const navClass = ({ isActive }) =>
-    isActive ? 'dentist-nav-link active' : 'dentist-nav-link';
+    isActive
+      ? 'dentist-nav-link active'
+      : 'dentist-nav-link';
+
 
   return (
     <div className="dentist-layout">
-
-      {/* SIDEBAR */}
       <aside className="dentist-sidebar">
 
         {/* BRAND */}
         <div className="dentist-brand">
           <div className="dentist-brand-icon">
-          <img
-            src="https://i.pinimg.com/736x/4f/0c/05/4f0c05eb95fdfd934b44d297e988fc73.jpg"
-            alt="DentalSmart Logo"
-          />
-        </div>
+            <img
+              src="https://i.pinimg.com/736x/4f/0c/05/4f0c05eb95fdfd934b44d297e988fc73.jpg"
+              alt="DentalSmart Logo"
+            />
+          </div>
 
           <div>
             <h2>DentalSmart</h2>
-            <span>DENTIST PORTAL</span>
+            <span>Dentist Panel</span>
           </div>
         </div>
 
-        <p className="dentist-menu-label">MAIN MENU</p>
-
         {/* NAVIGATION */}
-        <nav className="dentist-navigation">
+        <nav className="staff-navigation">
 
-          <NavLink
-            to="/dentist/dashboard"
-            className={navClass}
-          >
+          <NavLink to="/dentist/dashboard" className="staff-nav-link">
             <i className="fa-solid fa-chart-pie"></i>
-            <span>Dashboard</span>
+            Dashboard
           </NavLink>
 
-          <NavLink
-            to="/dentist/appointments"
-            className={navClass}
-          >
-            <i className="fa-solid fa-calendar-check"></i>
-            <span>Appointments</span>
-          </NavLink>
-
-          <NavLink
-            to="/dentist/schedule"
-            className={navClass}
-          >
+          <NavLink to="/dentist/availability" className="staff-nav-link">
             <i className="fa-regular fa-clock"></i>
-            <span>Give Schedule</span>
+            Set Availability
           </NavLink>
 
-          <NavLink
-            to="/dentist/records"
-            className={navClass}
-          >
-            <i className="fa-solid fa-folder-open"></i>
-            <span>Patient Records</span>
+          <NavLink to="/dentist/patients" className="staff-nav-link">
+            <i className="fa-solid fa-user-group"></i>
+            Patients
           </NavLink>
 
-          <NavLink
-            to="/dentist/notifications"
-            className={navClass}
-          >
-            <i className="fa-regular fa-bell"></i>
-            <span>Notifications</span>
+          <NavLink to="/dentist/profile" className="staff-nav-link">
+            <i className="fa-solid fa-user-gear"></i>
+            Profile
           </NavLink>
-
-          <NavLink
-            to="/dentist/profile"
-            className={navClass}
-          >
-            <i className="fa-regular fa-user"></i>
-            <span>Dentist Profile</span>
-          </NavLink>
-
         </nav>
 
         {/* SIDEBAR USER */}
-        <div className="dentist-sidebar-bottom">
+        <div className="admin-sidebar-bottom">
 
-          <div className="dentist-user">
+          <div className="admin-user">
 
-            <div className="dentist-user-avatar">
-              {user.profile_photo_url ? (
+            <div className="admin-user-avatar">
+             {user.profile_photo_url ? (
                 <img
                   src={getPhotoUrl(user.profile_photo_url)}
-                  alt="Dentist Profile"
+                  alt="Patient Profile"
                   key={user.profile_photo_url}
                 />
+
               ) : (
                 <i className="fa-solid fa-user"></i>
               )}
             </div>
 
-            <div className="dentist-user-details">
+            <div className="admin-user-details">
               <strong title={fullName}>
-                {fullName || 'Dentist User'}
+                {fullName || 'Patient User'}
               </strong>
 
-              <span>{user.role || 'Dentist'}</span>
+              <span>{user.role || 'Patient'}</span>
             </div>
 
           </div>
@@ -178,16 +149,29 @@ function DentistLayout() {
             onClick={handleLogout}
           >
             <i className="fa-solid fa-right-from-bracket"></i>
-            Log Out
+            <span>Logout</span>
           </button>
 
         </div>
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="dentist-main">
+        <main className="admin-main">
 
-        {/* PAGE CONTENT */}
+          {/* TOPBAR */}
+          <header className="admin-topbar">
+
+            <div className="admin-topbar-right">
+
+              <span className="clinic-status">
+                <span></span>
+                Clinic Online
+              </span>
+
+            </div>
+
+          </header>
+
         <Outlet />
 
       </main>

@@ -1,9 +1,10 @@
-
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import LandingPage from './pages/LandingPage';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import ForgotPassword from "./pages/auth/ForgotPassword.jsx";
+
 
 // Patient
 import PatientDashboard from './pages/patient/PatientDashboard';
@@ -21,15 +22,24 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminDentist from './pages/admin/AdminDentist';
 import AdminStaff from './pages/admin/AdminStaff';
+import AdminPatient from './pages/admin/AdminPatient';
 
 // Dentist
 import DentistLayout from './components/DentistLayout';
 import DentistDashboard from './pages/dentist/DentistDashboard';
+import GiveSchedule from './pages/dentist/GiveSchedule';
+import DentistPatient from './pages/dentist/DentistPatient';
 
 // Staff
 import StaffLayout from './components/StaffLayout';
 import StaffDashboard from './pages/staff/StaffDashboard';
 import StaffPosts from './pages/staff/StaffPosts';
+import ArchivedPosts from './pages/staff/ArchivedPosts';
+import StaffPatient from './pages/staff/StaffPatient';
+import StaffSchedules from './pages/staff/StaffSchedules';
+import AppointmentManagement from "./pages/staff/AppointmentManagement";
+import ReportsandExports from "./pages/staff/ReportsandExports";
+import StaffServices from "./pages/staff/StaffServices";
 
 import './App.css';
 
@@ -43,17 +53,27 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/Login" element={<Login />} />
         <Route path="/Register" element={<Register />} />
+        <Route path="/ForgotPassword" element={<ForgotPassword />} />
 
 
         {/* PATIENT PAGES */}
 
         <Route path="/patient" element={<PatientLayout />}>
 
-          <Route path="dashboard" element={<PatientDashboard />} />
+          <Route
+            path="dashboard"
+            element={<PatientDashboard />}
+          />
 
-          <Route path="notifications" element={<Notifications />} />
+          <Route
+            path="notifications"
+            element={<Notifications />}
+          />
 
-          <Route path="profile" element={<Profile />} />
+          <Route
+            path="profile"
+            element={<Profile />}
+          />
 
           <Route
             path="appointment-history"
@@ -72,15 +92,35 @@ function App() {
 
         <Route path="/admin" element={<AdminLayout />}>
 
-          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route
+            path="dashboard"
+            element={<AdminDashboard />}
+          />
 
-          <Route path="users" element={<AdminUsers />} />
+          <Route
+            path="users"
+            element={<AdminUsers />}
+          />
 
-          <Route path="dentists" element={<AdminDentist />} />
+          <Route
+            path="dentists"
+            element={<AdminDentist />}
+          />
 
-          <Route path="staff" element={<AdminStaff />} />
+          <Route
+            path="staff"
+            element={<AdminStaff />}
+          />
 
-          <Route path="profile" element={<Profile />} />
+          <Route
+            path="profile"
+            element={<Profile />}
+          />
+
+          <Route
+            path="patients"
+            element={<AdminPatient />}
+          />
 
         </Route>
 
@@ -89,11 +129,44 @@ function App() {
 
         <Route path="/staff" element={<StaffLayout />}>
 
-          <Route path="dashboard" element={<StaffDashboard />} />
+          <Route
+            path="dashboard"
+            element={<StaffDashboard />}
+          />
 
-          <Route path="posts" element={<StaffPosts />} />
+          <Route
+            path="schedules"
+            element={<StaffSchedules />}
+          />
 
-          <Route path="profile" element={<Profile />} />
+          <Route
+            path="posts"
+            element={<StaffPosts />}
+          />
+
+          <Route
+            path="archived-posts"
+            element={<ArchivedPosts />}
+          />
+
+          <Route
+            path="profile"
+            element={<Profile />}
+          />
+
+          <Route
+            path="patients"
+            element={<StaffPatient />}
+          />
+
+          <Route path="reports" element={<ReportsandExports />} />
+
+          <Route
+        path="/staff/appointments"
+        element={<AppointmentManagement />}
+      />
+
+        <Route path="services" element={<StaffServices />} />
 
         </Route>
 
@@ -102,9 +175,25 @@ function App() {
 
         <Route path="/dentist" element={<DentistLayout />}>
 
-          <Route path="dashboard" element={<DentistDashboard />} />
-          
-          <Route path="profile" element={<Profile />} />
+          <Route
+            path="dashboard"
+            element={<DentistDashboard />}
+          />
+
+          <Route
+            path="availability"
+            element={<GiveSchedule />}
+          />
+
+          <Route
+            path="patients"
+            element={<DentistPatient />}
+          />
+
+          <Route
+            path="profile"
+            element={<Profile />}
+          />
 
         </Route>
 

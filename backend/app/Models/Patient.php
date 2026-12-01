@@ -10,6 +10,8 @@ class Patient extends Model
     'user_id',
     'name',
     'contact',
+    'gender',
+    'date_of_birth',
     ];
 
     public function user()
@@ -19,6 +21,8 @@ class Patient extends Model
 
     public function appointments()
     {
-        return $this->hasMany(Appointment::class);
+        return $this->hasMany(Appointment::class, 'patient_id', 'patient_id');
     }
+
+    protected $primaryKey = 'patient_id';
 }

@@ -64,25 +64,23 @@ function StaffLayout() {
   const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim();
 
   return (
-    <div className="staff-layout">
-      <aside className="staff-sidebar">
+    <div className="dentist-layout">
+      <aside className="dentist-sidebar">
 
         {/* BRAND */}
-        <div className="staff-brand">
-          <div className="staff-brand-icon">
-          <img
-            src="https://i.pinimg.com/736x/4f/0c/05/4f0c05eb95fdfd934b44d297e988fc73.jpg"
-            alt="DentalSmart Logo"
-          />
-        </div>
+        <div className="dentist-brand">
+          <div className="dentist-brand-icon">
+            <img
+              src="https://i.pinimg.com/736x/4f/0c/05/4f0c05eb95fdfd934b44d297e988fc73.jpg"
+              alt="DentalSmart Logo"
+            />
+          </div>
 
           <div>
             <h2>DentalSmart</h2>
             <span>Staff Panel</span>
           </div>
         </div>
-
-        <p className="staff-menu-label">MAIN MENU</p>
 
         {/* NAVIGATION */}
         <nav className="staff-navigation">
@@ -102,6 +100,12 @@ function StaffLayout() {
             Schedules
           </NavLink>
 
+          {/* NEW SERVICES MENU */}
+          <NavLink to="/staff/services" className="staff-nav-link">
+            <i className="fa-solid fa-tooth"></i>
+            Services
+          </NavLink>
+
           <NavLink to="/staff/patients" className="staff-nav-link">
             <i className="fa-solid fa-users"></i>
             Patients
@@ -112,9 +116,14 @@ function StaffLayout() {
             Posts
           </NavLink>
 
+          <NavLink to="/staff/archived-posts" className="staff-nav-link">
+            <i className="fa-solid fa-box-archive"></i>
+            Archived Posts
+          </NavLink>
+
           <NavLink to="/staff/reports" className="staff-nav-link">
             <i className="fa-solid fa-chart-column"></i>
-            Reports & Export
+            Report and Export
           </NavLink>
 
           <NavLink to="/staff/profile" className="staff-nav-link">
@@ -125,11 +134,11 @@ function StaffLayout() {
         </nav>
 
         {/* SIDEBAR USER */}
-        <div className="staff-sidebar-bottom">
+        <div className="admin-sidebar-bottom">
 
-          <div className="staff-user">
+          <div className="admin-user">
 
-            <div className="staff-user-avatar">
+            <div className="admin-user-avatar">
               {user.profile_photo_url ? (
                 <img
                   src={getPhotoUrl(user.profile_photo_url)}
@@ -141,7 +150,7 @@ function StaffLayout() {
               )}
             </div>
 
-            <div className="staff-user-details">
+            <div className="admin-user-details">
               <strong title={fullName}>
                 {fullName || 'Staff User'}
               </strong>
@@ -151,7 +160,6 @@ function StaffLayout() {
 
           </div>
 
-          
           <button
             type="button"
             className="logout-link"
@@ -161,25 +169,18 @@ function StaffLayout() {
             <span>Logout</span>
           </button>
 
-
         </div>
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="staff-main">
+      <main className="admin-main">
 
-        <header className="staff-topbar">
-          <div className="staff-search">
-            <i className="fa-solid fa-magnifying-glass"></i>
-
-            <input
-              placeholder="Search patients, appointments, records..."
-            />
-          </div>
-
-          <div className="staff-topbar-right">
+        {/* TOPBAR */}
+        <header className="admin-topbar">
+          <div className="admin-topbar-right">
             <span className="clinic-status">
-              <span></span> Clinic Online
+              <span></span>
+              Clinic Online
             </span>
           </div>
         </header>

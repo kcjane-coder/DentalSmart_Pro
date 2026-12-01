@@ -1,33 +1,35 @@
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+namespace App\Models;
 
-return new class extends Migration
+use Illuminate\Database\Eloquent\Model;
+
+class Notification extends Model
 {
-    public function up(): void
+    protected $primaryKey = 'notification_id';
+
+    protected $fillable = [
+        'user_id',
+        'appointment_id',
+        'message',
+        'is_read',
+    ];
+
+    protected $casts = [
+        'is_read' => 'boolean',
+    ];
+
+    public function user()
     {
-        Schema::create('notifications', function (Blueprint $table) {
-            $table->id('notification_id');
-
-            $table->foreignId('user_id')
-                ->constrained('users')
-                ->onDelete('cascade');
-
-            $table->foreignId('appointment_id')
-                ->constrained('appointments', 'appointment_id')
-                ->onDelete('cascade');
-
-            $table->string('message');
-            $table->boolean('is_read')->default(false);
-
-            $table->timestamps();
-        });
+        return $this->belongsTo(User::class);
     }
 
-    public function down(): void
+    public function appointment()
     {
-        Schema::dropIfExists('notifications');
+        return $this->belongsTo(
+            Appointment::class,
+            'appointment_id',
+            'appointment_id'
+        );
     }
-};
+}

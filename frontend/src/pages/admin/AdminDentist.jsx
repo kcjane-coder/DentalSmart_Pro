@@ -210,7 +210,6 @@ function AdminDentists() {
           <h2>Create Dentist Account</h2>
 
           <form onSubmit={handleSubmit}>
-
             <div className="admin-dentist-form-grid">
 
               <div>
@@ -253,6 +252,32 @@ function AdminDentists() {
                 />
               </div>
 
+              <div className="profile-form-group">
+              <label>Gender</label>
+
+              <select
+                name="gender"
+                value={form.gender}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Select Gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Prefer not to say">Prefer not to say</option>
+              </select>
+            </div>
+
+              <div>
+                <label>Date of Birth</label>
+                <input
+                  name="DOB"
+                  value={form.DOB}
+                  onChange={handleChange}
+                />
+              </div>
+
+
               <div>
                 <label>Password</label>
                 <input
@@ -278,10 +303,11 @@ function AdminDentists() {
               <div>
                 <label>Specialization</label>
                 <input
-                  name="specialization"
-                  value={form.specialization}
+                  name="Specialization"
+                  value={form.Specialization}
                   onChange={handleChange}
                   placeholder="e.g. Orthodontics"
+                  required
                 />
               </div>
 
@@ -292,6 +318,7 @@ function AdminDentists() {
                   value={form.bio}
                   onChange={handleChange}
                   placeholder="Short dentist description"
+                  required
                 />
               </div>
 

@@ -10,10 +10,18 @@ use Illuminate\Support\Facades\Storage;
 class PostController extends Controller
 {
     // ========================================
-    // DISPLAY POSTS
-    // Staff: All posts
-    // Patient: Published posts only
-    // Includes likes count and patient like status
+    // CHECK STAFF ACCESS
+    // ========================================
+
+    private function isStaff(Request $request)
+    {
+        return $request->user()->role === 'staff';
+    }
+
+    // ========================================
+    // DISPLAY ACTIVE POSTS
+    // Staff: All active posts
+    // Patient: Published active posts only
     // ========================================
 
     public function index(Request $request)
@@ -21,6 +29,7 @@ class PostController extends Controller
         $userId = $request->user()->id;
 
         $query = Post::query()
+            ->whereNull('archive_at')
             ->addSelect([
                 'likes_count' => DB::table('post_likes')
                     ->selectRaw('COUNT(*)')
@@ -38,10 +47,10 @@ class PostController extends Controller
         }
 
         return response()->json([
+            'message' => 'Active posts retrieved successfully.',
             'posts' => $query->get(),
         ]);
     }
-
 
     // ========================================
     // CREATE POST - STAFF ONLY
@@ -49,7 +58,7 @@ class PostController extends Controller
 
     public function store(Request $request)
     {
-        if ($request->user()->role !== 'staff') {
+        if (!$this->isStaff($request)) {
             return response()->json([
                 'message' => 'Unauthorized. Staff only.',
             ], 403);
@@ -74,6 +83,7 @@ class PostController extends Controller
             'media_path' => $imagePath,
             'media_type' => $imagePath ? 'image' : null,
             'is_published' => $request->boolean('is_published', true),
+            'archive_at' => null,
         ]);
 
         return response()->json([
@@ -82,13 +92,23 @@ class PostController extends Controller
         ], 201);
     }
 
-
     // ========================================
-    // VIEW SINGLE POST
+    // VIEW SINGLE ACTIVE POST
     // ========================================
 
-    public function show(Request $request, Post $post)
+    public function show(Request $request, $postId)
     {
+        $post = Post::where('post_id', $postId)
+            ->whereNull('archive_at')
+            ->first();
+
+        if (!$post) {
+            return response()->json([
+                'message' => 'Post not found.',
+                'requested_post_id' => $postId,
+            ], 404);
+        }
+
         if (
             $request->user()->role === 'patient'
             && !$post->is_published
@@ -103,17 +123,27 @@ class PostController extends Controller
         ]);
     }
 
-
     // ========================================
-    // UPDATE POST - STAFF ONLY
+    // UPDATE ACTIVE POST - STAFF ONLY
     // ========================================
 
-    public function update(Request $request, Post $post)
+    public function update(Request $request, $postId)
     {
-        if ($request->user()->role !== 'staff') {
+        if (!$this->isStaff($request)) {
             return response()->json([
                 'message' => 'Unauthorized. Staff only.',
             ], 403);
+        }
+
+        $post = Post::where('post_id', $postId)
+            ->whereNull('archive_at')
+            ->first();
+
+        if (!$post) {
+            return response()->json([
+                'message' => 'Active post not found.',
+                'requested_post_id' => $postId,
+            ], 404);
         }
 
         $validated = $request->validate([
@@ -153,27 +183,145 @@ class PostController extends Controller
         ]);
     }
 
-
     // ========================================
-    // DELETE POST - STAFF ONLY
+    // ARCHIVE POST - STAFF ONLY
+    // Keeps the post in the database
     // ========================================
 
-    public function destroy(Request $request, Post $post)
+    public function archive(Request $request, $postId)
     {
-        if ($request->user()->role !== 'staff') {
+        if (!$this->isStaff($request)) {
             return response()->json([
                 'message' => 'Unauthorized. Staff only.',
             ], 403);
         }
 
-        if ($post->image) {
-            Storage::disk('public')->delete($post->image);
+        $post = Post::where('post_id', $postId)
+            ->whereNull('archive_at')
+            ->first();
+
+        if (!$post) {
+            return response()->json([
+                'message' => 'Active post not found.',
+                'requested_post_id' => $postId,
+            ], 404);
         }
 
+        $post->archive_at = now();
+        $post->save();
+
+        return response()->json([
+            'message' => 'Post moved to archive successfully!',
+            'post' => $post,
+        ]);
+    }
+
+    // ========================================
+    // DISPLAY ARCHIVED POSTS - STAFF ONLY
+    // ========================================
+
+    public function archived(Request $request)
+    {
+        if (!$this->isStaff($request)) {
+            return response()->json([
+                'message' => 'Unauthorized. Staff only.',
+            ], 403);
+        }
+
+        $userId = $request->user()->id;
+
+        $posts = Post::whereNotNull('archive_at')
+            ->addSelect([
+                'likes_count' => DB::table('post_likes')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('post_likes.post_id', 'posts.post_id'),
+
+                'liked_by_me' => DB::table('post_likes')
+                    ->selectRaw('COUNT(*) > 0')
+                    ->whereColumn('post_likes.post_id', 'posts.post_id')
+                    ->where('post_likes.user_id', $userId),
+            ])
+            ->orderByDesc('archive_at')
+            ->get();
+
+        return response()->json([
+            'message' => 'Archived posts retrieved successfully.',
+            'posts' => $posts,
+        ]);
+    }
+
+    // ========================================
+    // RESTORE ARCHIVED POST - STAFF ONLY
+    // ========================================
+
+    public function restore(Request $request, $postId)
+    {
+        if (!$this->isStaff($request)) {
+            return response()->json([
+                'message' => 'Unauthorized. Staff only.',
+            ], 403);
+        }
+
+        $post = Post::where('post_id', $postId)
+            ->whereNotNull('archive_at')
+            ->first();
+
+        if (!$post) {
+            return response()->json([
+                'message' => 'Archived post not found.',
+                'requested_post_id' => $postId,
+            ], 404);
+        }
+
+        $post->archive_at = null;
+        $post->save();
+
+        return response()->json([
+            'message' => 'Post restored successfully!',
+            'post' => $post,
+        ]);
+    }
+
+    // ========================================
+    // PERMANENT DELETE - STAFF ONLY
+    // Deletes database record and image file
+    // Archived posts only
+    // ========================================
+
+    public function forceDelete(Request $request, $postId)
+    {
+        if (!$this->isStaff($request)) {
+            return response()->json([
+                'message' => 'Unauthorized. Staff only.',
+            ], 403);
+        }
+
+        $post = Post::where('post_id', $postId)
+            ->whereNotNull('archive_at')
+            ->first();
+
+        if (!$post) {
+            return response()->json([
+                'message' => 'Archived post not found.',
+                'requested_post_id' => $postId,
+            ], 404);
+        }
+
+        // Delete image from storage
+        $imagePaths = array_unique(array_filter([
+            $post->image,
+            $post->media_path,
+        ]));
+
+        foreach ($imagePaths as $path) {
+            Storage::disk('public')->delete($path);
+        }
+
+        // Permanently delete post
         $post->delete();
 
         return response()->json([
-            'message' => 'Post deleted successfully!',
+            'message' => 'Post permanently deleted!',
         ]);
     }
 }

@@ -8,12 +8,21 @@ use Carbon\Carbon;
 
 class ScheduleController extends Controller
 {
+    // ========================================
+    // GET LOGGED-IN DENTIST ID
+    // ========================================
+
     private function getDentistId()
     {
         return DB::table('dentists')
             ->where('user_id', auth()->id())
             ->value('dentist_id');
     }
+
+
+    // ========================================
+    // DENTIST - VIEW OWN SCHEDULES
+    // ========================================
 
     public function index()
     {
@@ -28,6 +37,7 @@ class ScheduleController extends Controller
         $schedules = DB::table('schedules')
             ->where('dentist_id', $dentistId)
             ->orderBy('available_date')
+            ->orderBy('start_time')
             ->get();
 
         return response()->json([
@@ -35,13 +45,80 @@ class ScheduleController extends Controller
         ]);
     }
 
+
+    // ========================================
+    // STAFF - VIEW ALL DENTIST SCHEDULES
+    // ========================================
+
+    public function staffIndex()
+    {
+        $schedules = DB::table('schedules')
+            ->join(
+                'dentists',
+                'schedules.dentist_id',
+                '=',
+                'dentists.dentist_id'
+            )
+            ->join(
+                'users',
+                'dentists.user_id',
+                '=',
+                'users.id'
+            )
+            ->whereDate('schedules.available_date', '>=', today())
+            ->select(
+                'schedules.schedule_id',
+                'schedules.dentist_id',
+                'schedules.available_date',
+                'schedules.start_time',
+                'schedules.end_time',
+                'schedules.is_available',
+                'users.first_name',
+                'users.last_name'
+            )
+            ->orderBy('schedules.available_date')
+            ->orderBy('schedules.start_time')
+            ->get()
+            ->map(function ($schedule) {
+
+                $schedule->dentist_name = trim(
+                    $schedule->first_name . ' ' .
+                    $schedule->last_name
+                );
+
+                return $schedule;
+            });
+
+        return response()->json([
+            'schedules' => $schedules
+        ]);
+    }
+
+
+    // ========================================
+    // DENTIST - CREATE SCHEDULE
+    // ========================================
+
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'available_date' => ['required', 'date', 'after_or_equal:today'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i'],
-            'is_available' => ['sometimes', 'boolean']
+            'available_date' => [
+                'required',
+                'date',
+                'after_or_equal:today'
+            ],
+            'start_time' => [
+                'required',
+                'date_format:H:i'
+            ],
+            'end_time' => [
+                'required',
+                'date_format:H:i'
+            ],
+            'is_available' => [
+                'sometimes',
+                'boolean'
+            ]
         ]);
 
         $start = Carbon::createFromFormat(
@@ -86,6 +163,11 @@ class ScheduleController extends Controller
         ], 201);
     }
 
+
+    // ========================================
+    // DENTIST - VIEW SINGLE SCHEDULE
+    // ========================================
+
     public function show($id)
     {
         $dentistId = $this->getDentistId();
@@ -106,6 +188,11 @@ class ScheduleController extends Controller
         ]);
     }
 
+
+    // ========================================
+    // DENTIST - UPDATE SCHEDULE
+    // ========================================
+
     public function update(Request $request, $id)
     {
         $dentistId = $this->getDentistId();
@@ -122,15 +209,33 @@ class ScheduleController extends Controller
         }
 
         $validated = $request->validate([
-            'available_date' => ['sometimes', 'date', 'after_or_equal:today'],
-            'start_time' => ['sometimes', 'date_format:H:i'],
-            'end_time' => ['sometimes', 'date_format:H:i'],
-            'is_available' => ['sometimes', 'boolean']
+            'available_date' => [
+                'sometimes',
+                'date',
+                'after_or_equal:today'
+            ],
+            'start_time' => [
+                'sometimes',
+                'date_format:H:i'
+            ],
+            'end_time' => [
+                'sometimes',
+                'date_format:H:i'
+            ],
+            'is_available' => [
+                'sometimes',
+                'boolean'
+            ]
         ]);
 
-        $date = $validated['available_date'] ?? $schedule->available_date;
-        $startTime = $validated['start_time'] ?? $schedule->start_time;
-        $endTime = $validated['end_time'] ?? $schedule->end_time;
+        $date = $validated['available_date']
+            ?? $schedule->available_date;
+
+        $startTime = $validated['start_time']
+            ?? $schedule->start_time;
+
+        $endTime = $validated['end_time']
+            ?? $schedule->end_time;
 
         $start = Carbon::parse($date . ' ' . $startTime);
         $end = Carbon::parse($date . ' ' . $endTime);
@@ -141,8 +246,7 @@ class ScheduleController extends Controller
             ], 422);
         }
 
-        // Do not change a schedule date or time
-        // if it already has active appointments.
+        // CHECK EXISTING APPOINTMENTS
 
         $hasAppointments = DB::table('appointments')
             ->where('schedule_id', $id)
@@ -177,6 +281,11 @@ class ScheduleController extends Controller
         ]);
     }
 
+
+    // ========================================
+    // DENTIST - DISABLE SCHEDULE
+    // ========================================
+
     public function destroy($id)
     {
         $dentistId = $this->getDentistId();
@@ -192,7 +301,6 @@ class ScheduleController extends Controller
             ], 404);
         }
 
-        // Disable instead of deleting the schedule.
         DB::table('schedules')
             ->where('schedule_id', $id)
             ->update([
