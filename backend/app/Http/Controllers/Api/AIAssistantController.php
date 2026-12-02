@@ -12,6 +12,10 @@ use App\Events\NewNotification;
 class AIAssistantController extends Controller
 {
     private const DEFAULT_DURATION = 15;
+    private const TIMEZONE = 'Asia/Manila';
+
+    private const MORNING_START = '09:00:00';
+    private const MORNING_END = '12:00:00';
 
     /*
     |--------------------------------------------------------------------------
@@ -50,32 +54,39 @@ class AIAssistantController extends Controller
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:1000'],
             'service_id' => [
-                'required',
+                'nullable',
                 'integer',
                 'exists:services,service_id'
             ],
         ]);
 
-        $service = DB::table('services')
-            ->where('service_id', $validated['service_id'])
-            ->where('status', 'active')
-            ->first();
-
-        if (!$service) {
-            return response()->json([
-                'reply' => 'Please select an active dental service.'
-            ], 422);
-        }
-
-        $duration = (int) $service->duration_minutes;
-
-        if ($duration <= 0) {
-            return response()->json([
-                'reply' => 'The selected service has an invalid appointment duration.'
-            ], 422);
-        }
-
         $message = strtolower(trim($validated['message']));
+
+        /*
+        |--------------------------------------------------------------------------
+        | GET SELECTED SERVICE
+        |--------------------------------------------------------------------------
+        */
+
+        $service = null;
+
+        if (!empty($validated['service_id'])) {
+            $service = DB::table('services')
+                ->where('service_id', $validated['service_id'])
+                ->where('status', 'active')
+                ->where('duration_minutes', '>', 0)
+                ->first();
+
+            if (!$service) {
+                return response()->json([
+                    'reply' => 'Please select an active dental service.'
+                ], 422);
+            }
+        }
+
+        $duration = $service
+            ? (int) $service->duration_minutes
+            : self::DEFAULT_DURATION;
 
         $patientId = $this->getPatientId();
 
@@ -85,16 +96,77 @@ class AIAssistantController extends Controller
             ], 404);
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | DETECT DATE
+        |--------------------------------------------------------------------------
+        */
+
         $date = $this->extractDate($message);
 
-        if (!$date) {
+        /*
+        |--------------------------------------------------------------------------
+        | SHOW AVAILABLE DATES
+        |--------------------------------------------------------------------------
+        */
+
+        $wantsToday = str_contains(
+            $message,
+            'show schedule today'
+        );
+
+        $wantsScheduleDates =
+            str_contains($message, 'show schedule') ||
+            str_contains($message, 'available dates') ||
+            str_contains($message, 'show dates');
+
+        $hasSpecificDate =
+            preg_match('/\b\d{4}-\d{2}-\d{2}\b/', $message) ||
+            preg_match('/\btomorrow\b/', $message) ||
+            preg_match('/\btoday\b/', $message);
+
+        if (!$hasSpecificDate && ($wantsToday || $wantsScheduleDates)) {
+
+            $today = $this->today();
+
+            $dates = $this->getAvailableDates(
+                $duration,
+                $wantsToday ? $today : null
+            );
+
+            if (empty($dates)) {
+                return response()->json([
+                    'reply' => $wantsToday
+                        ? 'Sorry, there are no available morning dentist schedules today. Please check another date.'
+                        : 'Sorry, there are currently no available morning dentist schedules. Please check again later.',
+                    'available_dates' => [],
+                    'service' => $service
+                ]);
+            }
+
             return response()->json([
-                'reply' => 'What date would you prefer? You can say today, tomorrow, or provide a date like 2026-11-20.',
+                'reply' => $wantsToday
+                    ? 'Here are today’s available morning schedules. Please select a date to view the available dentists and appointment times.'
+                    : 'Here are the dates with available morning schedules from 9:00 AM to 12:00 PM. Please select your preferred date.',
+                'available_dates' => $dates,
                 'service' => $service
             ]);
         }
 
-        if (Carbon::parse($date)->startOfDay()->lt(Carbon::today())) {
+        /*
+        |--------------------------------------------------------------------------
+        | PROCESS SELECTED DATE
+        |--------------------------------------------------------------------------
+        */
+
+        if (!$date) {
+            return response()->json([
+                'reply' => 'Please select a date from the available schedule dates, or choose Show Schedule to see available dates.',
+                'service' => $service
+            ]);
+        }
+
+        if ($date < $this->today()) {
             return response()->json([
                 'reply' => 'Sorry, that date has already passed. Please choose a future date.',
                 'service' => $service
@@ -107,46 +179,106 @@ class AIAssistantController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $schedules = DB::table('schedules')
-            ->join(
-                'dentists',
-                'schedules.dentist_id',
-                '=',
-                'dentists.dentist_id'
-            )
-            ->join(
-                'users',
-                'dentists.user_id',
-                '=',
-                'users.id'
-            )
-            ->where('schedules.available_date', $date)
-            ->where('schedules.is_available', 1)
-            ->select(
-                'schedules.schedule_id',
-                'schedules.dentist_id',
-                'schedules.available_date',
-                'schedules.start_time',
-                'schedules.end_time',
-                DB::raw("
-                    TRIM(CONCAT(
-                        COALESCE(users.first_name, ''),
-                        ' ',
-                        COALESCE(users.last_name, '')
-                    )) AS dentist_name
-                ")
-            )
-            ->orderBy('schedules.start_time')
-            ->get();
+        $schedules = $this->getSchedulesForDate($date);
 
         if ($schedules->isEmpty()) {
             return response()->json([
-                'reply' => 'Sorry, there are no available dentist schedules on ' .
+                'reply' => 'Sorry, there are no available morning dentist schedules between 9:00 AM and 12:00 PM on ' .
                     Carbon::parse($date)->format('F d, Y') .
                     '. Please choose another date.',
                 'service' => $service
             ]);
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | GET APPLICABLE DISCOUNT
+        |--------------------------------------------------------------------------
+        */
+
+        $discount = $this->getApplicableDiscount($date);
+
+        /*
+        |--------------------------------------------------------------------------
+        | GENERATE AVAILABLE SLOTS
+        |--------------------------------------------------------------------------
+        */
+
+        $availableSlots = $this->generateAvailableSlots(
+            $schedules,
+            $date,
+            $duration
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | NO AVAILABLE SLOTS
+        |--------------------------------------------------------------------------
+        */
+
+        if (empty($availableSlots)) {
+            return response()->json([
+                'reply' => 'Sorry, there are no available appointment times between 9:00 AM and 12:00 PM on this date. Please choose another date.',
+                'service' => $service,
+                'available_slots' => []
+            ]);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | NO SERVICE SELECTED
+        |--------------------------------------------------------------------------
+        */
+
+        if (!$service) {
+            $scheduleCards = [];
+
+            foreach ($schedules as $schedule) {
+                $scheduleSlots = collect($availableSlots)
+                    ->where('schedule_id', $schedule->schedule_id)
+                    ->values();
+
+                if ($scheduleSlots->isEmpty()) {
+                    continue;
+                }
+
+                $scheduleCards[] = [
+                    'type' => 'schedule',
+                    'schedule_id' => $schedule->schedule_id,
+                    'dentist_id' => $schedule->dentist_id,
+                    'dentist_name' => $schedule->dentist_name,
+                    'date' => $date,
+                    'start_time' => Carbon::parse($schedule->start_time)->format('h:i A'),
+                    'end_time' => Carbon::parse($schedule->end_time)->format('h:i A'),
+                    'available_count' => $scheduleSlots->count(),
+                    'duration_minutes' => null,
+                    'discount_id' => $discount->discount_id ?? null,
+                    'discount_percentage' => $discount
+                        ? (float) $discount->discount_percentage
+                        : 0,
+                ];
+            }
+
+            return response()->json([
+                'reply' => 'Here are the available morning dentist schedules on ' .
+                    Carbon::parse($date)->format('F d, Y') .
+                    '. Please select a dental service to view appointment times and book a slot.',
+                'available_slots' => $scheduleCards,
+                'service' => null,
+                'discount' => $discount ? [
+                    'discount_id' => $discount->discount_id,
+                    'discount_percentage' => (float) $discount->discount_percentage,
+                    'start_date' => $discount->start_date,
+                    'end_date' => $discount->end_date,
+                ] : null
+            ]);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | SERVICE SELECTED
+        |--------------------------------------------------------------------------
+        */
 
         $time = $this->extractTime($message);
 
@@ -169,18 +301,6 @@ class AIAssistantController extends Controller
                     str_contains($message, $dentistName);
             }
         )->values();
-
-        /*
-        |--------------------------------------------------------------------------
-        | GENERATE AVAILABLE SLOTS BASED ON SERVICE DURATION
-        |--------------------------------------------------------------------------
-        */
-
-        $availableSlots = $this->generateAvailableSlots(
-            $schedules,
-            $date,
-            $duration
-        );
 
         /*
         |--------------------------------------------------------------------------
@@ -208,7 +328,7 @@ class AIAssistantController extends Controller
 
             if ($matchingSlots->isEmpty()) {
                 return response()->json([
-                    'reply' => 'Sorry, that appointment time is not available for the selected service. Please choose one of the available times.',
+                    'reply' => 'Sorry, that appointment time is not available for the selected service. Please choose one of the available morning times.',
                     'service' => $service
                 ]);
             }
@@ -258,17 +378,24 @@ class AIAssistantController extends Controller
 
             $dentistSlots = collect($availableSlots)
                 ->whereIn('schedule_id', $selectedIds)
+                ->values()
+                ->map(function ($slot) use ($service, $date) {
+                    return array_merge(
+                        $slot,
+                        $this->getDiscountPriceData($service, $date)
+                    );
+                })
                 ->values();
 
             if ($dentistSlots->isEmpty()) {
                 return response()->json([
-                    'reply' => 'Sorry, all appointment times within this dentist schedule are already booked. Please choose another schedule.',
+                    'reply' => 'Sorry, all appointment times within this dentist’s morning schedule are already booked. Please choose another schedule.',
                     'service' => $service
                 ]);
             }
 
             return response()->json([
-                'reply' => 'Here are the available appointment times within the schedule of ' .
+                'reply' => 'Here are the available appointment times within the morning schedule of ' .
                     $selectedSchedules->first()->dentist_name .
                     '. The selected service, ' .
                     $service->service_name .
@@ -292,14 +419,17 @@ class AIAssistantController extends Controller
                 });
 
             if ($matchingSlot) {
+                $matchingSlot = array_merge(
+                    $matchingSlot,
+                    $this->getDiscountPriceData($service, $date)
+                );
+
                 return response()->json([
                     'reply' => 'Good news! ' .
                         $matchingSlot['dentist_name'] .
                         ' is available at ' . $time .
                         '. The selected service takes ' . $duration .
-                        ' minutes. To reserve this slot, say Book ' .
-                        $matchingSlot['dentist_name'] .
-                        ' on ' . $date . ' at ' . $time . '.',
+                        ' minutes. You can book this available morning slot.',
                     'available' => true,
                     'service' => $service,
                     'available_slots' => [$matchingSlot]
@@ -307,14 +437,14 @@ class AIAssistantController extends Controller
             }
 
             return response()->json([
-                'reply' => 'Sorry, that time is not available for the selected service. Please choose from the available appointment times.',
+                'reply' => 'Sorry, that time is not available for the selected service. Please choose from the available morning appointment times.',
                 'service' => $service
             ]);
         }
 
         /*
         |--------------------------------------------------------------------------
-        | SHOW ACTUAL DENTIST SCHEDULES
+        | SHOW SCHEDULE CARDS WITH SELECTED SERVICE
         |--------------------------------------------------------------------------
         */
 
@@ -329,7 +459,7 @@ class AIAssistantController extends Controller
                 continue;
             }
 
-            $scheduleCards[] = [
+            $scheduleCards[] = array_merge([
                 'type' => 'schedule',
                 'schedule_id' => $schedule->schedule_id,
                 'dentist_id' => $schedule->dentist_id,
@@ -338,19 +468,12 @@ class AIAssistantController extends Controller
                 'start_time' => Carbon::parse($schedule->start_time)->format('h:i A'),
                 'end_time' => Carbon::parse($schedule->end_time)->format('h:i A'),
                 'available_count' => $scheduleSlots->count(),
-                'duration_minutes' => $duration
-            ];
-        }
-
-        if (empty($scheduleCards)) {
-            return response()->json([
-                'reply' => 'Sorry, all appointment times for this date are already booked. Please choose another date.',
-                'service' => $service
-            ]);
+                'duration_minutes' => $duration,
+            ], $this->getDiscountPriceData($service, $date));
         }
 
         return response()->json([
-            'reply' => 'Here are the dentist schedules available on ' .
+            'reply' => 'Here are the available morning dentist schedules on ' .
                 Carbon::parse($date)->format('F d, Y') .
                 '. Your selected service is ' .
                 $service->service_name .
@@ -358,6 +481,165 @@ class AIAssistantController extends Controller
             'service' => $service,
             'available_slots' => $scheduleCards
         ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | GET AVAILABLE DATES
+    |--------------------------------------------------------------------------
+    */
+
+    private function getAvailableDates($duration, $onlyDate = null)
+    {
+        $today = $this->today();
+
+        $query = DB::table('schedules')
+            ->where('is_available', 1)
+            ->whereDate('available_date', '>=', $today)
+            ->whereTime('start_time', '<', self::MORNING_END)
+            ->whereTime('end_time', '>', self::MORNING_START);
+
+        if ($onlyDate) {
+            $query->whereDate('available_date', $onlyDate);
+        }
+
+        $dates = $query
+            ->select('available_date')
+            ->distinct()
+            ->orderBy('available_date')
+            ->limit($onlyDate ? 1 : 30)
+            ->pluck('available_date');
+
+        $availableDates = [];
+
+        foreach ($dates as $dateValue) {
+            $date = Carbon::parse($dateValue)->format('Y-m-d');
+
+            $schedules = $this->getSchedulesForDate($date);
+
+            $slots = $this->generateAvailableSlots(
+                $schedules,
+                $date,
+                $duration
+            );
+
+            if (empty($slots)) {
+                continue;
+            }
+
+            $availableDates[] = [
+                'date' => $date,
+                'day' => Carbon::parse($date)->format('l'),
+                'formatted_date' => Carbon::parse($date)->format('F d, Y'),
+                'available_count' => count($slots),
+            ];
+        }
+
+        return $availableDates;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | GET SCHEDULES FOR A DATE - MORNING ONLY
+    |--------------------------------------------------------------------------
+    */
+
+    private function getSchedulesForDate($date)
+    {
+        return DB::table('schedules')
+            ->join(
+                'dentists',
+                'schedules.dentist_id',
+                '=',
+                'dentists.dentist_id'
+            )
+            ->join(
+                'users',
+                'dentists.user_id',
+                '=',
+                'users.id'
+            )
+            ->whereDate('schedules.available_date', $date)
+            ->where('schedules.is_available', 1)
+            ->whereTime('schedules.start_time', '<', self::MORNING_END)
+            ->whereTime('schedules.end_time', '>', self::MORNING_START)
+            ->select(
+                'schedules.schedule_id',
+                'schedules.dentist_id',
+                'schedules.available_date',
+                'schedules.start_time',
+                'schedules.end_time',
+                DB::raw("
+                    TRIM(CONCAT(
+                        COALESCE(users.first_name, ''),
+                        ' ',
+                        COALESCE(users.last_name, '')
+                    )) AS dentist_name
+                ")
+            )
+            ->orderBy('schedules.start_time')
+            ->get();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | GET APPLICABLE DISCOUNT
+    |--------------------------------------------------------------------------
+    */
+
+    private function getApplicableDiscount($date)
+    {
+        return DB::table('discounts')
+            ->where('status', 'active')
+            ->whereDate('start_date', '<=', $date)
+            ->whereDate('end_date', '>=', $date)
+            ->orderByDesc('discount_percentage')
+            ->first();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | GET DISCOUNT PRICE DATA
+    |--------------------------------------------------------------------------
+    */
+
+    private function getDiscountPriceData($service, $date)
+    {
+        if (!$service) {
+            return [
+                'discount_id' => null,
+                'discount_percentage' => 0,
+                'original_price' => null,
+                'discount_amount' => null,
+                'final_price' => null,
+            ];
+        }
+
+        $discount = $this->getApplicableDiscount($date);
+
+        $originalPrice = (float) $service->price;
+
+        $percentage = $discount
+            ? (float) $discount->discount_percentage
+            : 0;
+
+        $discountAmount = round(
+            $originalPrice * ($percentage / 100),
+            2
+        );
+
+        $finalPrice = round(
+            $originalPrice - $discountAmount,
+            2
+        );
+
+        return [
+            'discount_id' => $discount->discount_id ?? null,
+            'discount_percentage' => $percentage,
+            'original_price' => round($originalPrice, 2),
+            'discount_amount' => $discountAmount,
+            'final_price' => $finalPrice,
+        ];
     }
 
     /*
@@ -397,13 +679,12 @@ class AIAssistantController extends Controller
 
         foreach ($appointments as $appointment) {
             $existingStart = Carbon::parse(
-                $date . ' ' . $appointment->appointment_time
+                $date . ' ' . $appointment->appointment_time,
+                self::TIMEZONE
             );
 
-            $existingDuration = (int) $appointment->duration_minutes;
-
             $existingEnd = $existingStart->copy()
-                ->addMinutes($existingDuration);
+                ->addMinutes((int) $appointment->duration_minutes);
 
             if (
                 $requestedStart->lt($existingEnd) &&
@@ -428,12 +709,32 @@ class AIAssistantController extends Controller
 
         foreach ($schedules as $schedule) {
             $start = Carbon::parse(
-                $date . ' ' . $schedule->start_time
+                $date . ' ' . $schedule->start_time,
+                self::TIMEZONE
             );
 
             $end = Carbon::parse(
-                $date . ' ' . $schedule->end_time
+                $date . ' ' . $schedule->end_time,
+                self::TIMEZONE
             );
+
+            $morningStart = Carbon::parse(
+                $date . ' ' . self::MORNING_START,
+                self::TIMEZONE
+            );
+
+            $morningEnd = Carbon::parse(
+                $date . ' ' . self::MORNING_END,
+                self::TIMEZONE
+            );
+
+            if ($start->lt($morningStart)) {
+                $start = $morningStart->copy();
+            }
+
+            if ($end->gt($morningEnd)) {
+                $end = $morningEnd->copy();
+            }
 
             $current = $start->copy();
 
@@ -443,6 +744,14 @@ class AIAssistantController extends Controller
                     ->lte($end)
             ) {
                 $slotStart = $current->copy();
+
+                if (
+                    $date === $this->today() &&
+                    $slotStart->lte($this->now())
+                ) {
+                    $current->addMinutes($duration);
+                    continue;
+                }
 
                 if (
                     $this->isSlotAvailable(
@@ -497,7 +806,7 @@ class AIAssistantController extends Controller
             ) {
                 $schedule = DB::table('schedules')
                     ->where('schedule_id', $scheduleId)
-                    ->where('available_date', $date)
+                    ->whereDate('available_date', $date)
                     ->where('is_available', 1)
                     ->lockForUpdate()
                     ->first();
@@ -509,6 +818,7 @@ class AIAssistantController extends Controller
                 $service = DB::table('services')
                     ->where('service_id', $serviceId)
                     ->where('status', 'active')
+                    ->where('duration_minutes', '>', 0)
                     ->first();
 
                 if (
@@ -519,23 +829,39 @@ class AIAssistantController extends Controller
                 }
 
                 $start = Carbon::parse(
-                    $date . ' ' . $schedule->start_time
+                    $date . ' ' . $schedule->start_time,
+                    self::TIMEZONE
                 );
 
                 $end = Carbon::parse(
-                    $date . ' ' . $schedule->end_time
+                    $date . ' ' . $schedule->end_time,
+                    self::TIMEZONE
                 );
 
                 $requested = Carbon::parse(
-                    $date . ' ' . $time
+                    $date . ' ' . $time,
+                    self::TIMEZONE
                 );
 
                 $requestedEnd = $requested->copy()
                     ->addMinutes($duration);
 
+                $morningStart = Carbon::parse(
+                    $date . ' ' . self::MORNING_START,
+                    self::TIMEZONE
+                );
+
+                $morningEnd = Carbon::parse(
+                    $date . ' ' . self::MORNING_END,
+                    self::TIMEZONE
+                );
+
                 if (
                     $requested->lt($start) ||
-                    $requestedEnd->gt($end)
+                    $requestedEnd->gt($end) ||
+                    $requested->lt($morningStart) ||
+                    $requestedEnd->gt($morningEnd) ||
+                    $requested->lte($this->now())
                 ) {
                     return null;
                 }
@@ -557,10 +883,33 @@ class AIAssistantController extends Controller
                     return null;
                 }
 
+                $discount = $this->getApplicableDiscount($date);
+
+                $originalPrice = (float) $service->price;
+
+                $discountPercentage = $discount
+                    ? (float) $discount->discount_percentage
+                    : 0;
+
+                $discountAmount = round(
+                    $originalPrice * ($discountPercentage / 100),
+                    2
+                );
+
+                $finalPrice = round(
+                    $originalPrice - $discountAmount,
+                    2
+                );
+
                 return DB::table('appointments')->insertGetId([
                     'patient_id' => $patientId,
                     'service_id' => $serviceId,
                     'schedule_id' => $scheduleId,
+                    'discount_id' => $discount->discount_id ?? null,
+                    'original_price' => $originalPrice,
+                    'discount_percentage' => $discountPercentage,
+                    'discount_amount' => $discountAmount,
+                    'final_price' => $finalPrice,
                     'appointment_date' => $date,
                     'appointment_time' => $requested->format('H:i:s'),
                     'status' => 'pending',
@@ -571,9 +920,36 @@ class AIAssistantController extends Controller
 
             if (!$appointmentId) {
                 return response()->json([
-                    'reply' => 'Sorry, that time is no longer available. Please choose another available slot.'
+                    'reply' => 'Sorry, that time is no longer available. Please choose another available morning slot.'
                 ], 409);
             }
+
+            /*
+|--------------------------------------------------------------------------
+| NOTIFY ASSIGNED DENTIST
+|--------------------------------------------------------------------------
+*/
+
+$dentistUserId = DB::table('schedules as s')
+    ->join(
+        'dentists as d',
+        's.dentist_id',
+        '=',
+        'd.dentist_id'
+    )
+    ->where('s.schedule_id', $scheduleId)
+    ->value('d.user_id');
+
+if ($dentistUserId) {
+    $notification = Notification::create([
+        'user_id' => $dentistUserId,
+        'appointment_id' => $appointmentId,
+        'message' => 'A new appointment has been booked for your schedule.',
+        'is_read' => false,
+    ]);
+
+    broadcast(new NewNotification($notification))->toOthers();
+}
 
             /*
             |--------------------------------------------------------------------------
@@ -596,6 +972,12 @@ class AIAssistantController extends Controller
                 broadcast(new NewNotification($notification))->toOthers();
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | GET SAVED APPOINTMENT
+            |--------------------------------------------------------------------------
+            */
+
             $appointment = DB::table('appointments')
                 ->leftJoin(
                     'services',
@@ -612,6 +994,14 @@ class AIAssistantController extends Controller
                 )
                 ->first();
 
+            $discountMessage = (float) $appointment->discount_percentage > 0
+                ? ' You received a ' .
+                    $appointment->discount_percentage .
+                    '% discount. Your final price is ₱' .
+                    number_format((float) $appointment->final_price, 2) .
+                    '.'
+                : ' No active discount was applied to this appointment.';
+
             return response()->json([
                 'success' => true,
                 'reply' => 'Your appointment for ' .
@@ -622,7 +1012,8 @@ class AIAssistantController extends Controller
                     Carbon::parse($time)->format('h:i A') .
                     ' has been successfully submitted! Your selected service takes ' .
                     $duration .
-                    ' minutes. Your appointment status is PENDING. Please wait for clinic confirmation.',
+                    ' minutes. Your appointment status is PENDING. Please wait for clinic confirmation.' .
+                    $discountMessage,
                 'appointment' => $appointment,
                 'dentist_name' => $dentistName,
                 'service' => [
@@ -642,7 +1033,7 @@ class AIAssistantController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | GET PATIENT ID
+    | PATIENT ID
     |--------------------------------------------------------------------------
     */
 
@@ -655,9 +1046,19 @@ class AIAssistantController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | EXTRACT DATE
+    | DATE HELPERS
     |--------------------------------------------------------------------------
     */
+
+    private function now()
+    {
+        return Carbon::now(self::TIMEZONE);
+    }
+
+    private function today()
+    {
+        return $this->now()->toDateString();
+    }
 
     private function extractDate($message)
     {
@@ -665,7 +1066,8 @@ class AIAssistantController extends Controller
             try {
                 $date = Carbon::createFromFormat(
                     '!Y-m-d',
-                    $matches[1]
+                    $matches[1],
+                    self::TIMEZONE
                 );
 
                 if (
@@ -683,11 +1085,11 @@ class AIAssistantController extends Controller
         }
 
         if (preg_match('/\btomorrow\b/', $message)) {
-            return Carbon::tomorrow()->format('Y-m-d');
+            return $this->now()->addDay()->toDateString();
         }
 
         if (preg_match('/\btoday\b/', $message)) {
-            return Carbon::today()->format('Y-m-d');
+            return $this->today();
         }
 
         return null;
@@ -725,7 +1127,8 @@ class AIAssistantController extends Controller
                     '!g:i A',
                     $hour . ':' .
                     sprintf('%02d', $minute) . ' ' .
-                    strtoupper($matches[3])
+                    strtoupper($matches[3]),
+                    self::TIMEZONE
                 )->format('h:i A');
 
             } catch (\Throwable $e) {

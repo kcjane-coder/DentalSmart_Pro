@@ -5,6 +5,8 @@ const API_URL = 'http://127.0.0.1:8000';
 
 function StaffPosts() {
   const [posts, setPosts] = useState([]);
+  const [discounts, setDiscounts] = useState([]);
+
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -19,10 +21,18 @@ function StaffPosts() {
   const [preview, setPreview] = useState('');
   const [isPublished, setIsPublished] = useState(true);
 
-  // CUSTOM NOTIFICATIONS
-  const [toast, setToast] = useState(null);
+  // DISCOUNT FORM
+  const [showDiscountForm, setShowDiscountForm] = useState(false);
+  const [discountPost, setDiscountPost] = useState(null);
+  const [editingDiscount, setEditingDiscount] = useState(null);
+  const [savingDiscount, setSavingDiscount] = useState(false);
 
-  // CUSTOM ARCHIVE CONFIRMATION
+  const [discountPercentage, setDiscountPercentage] = useState('');
+  const [discountStartDate, setDiscountStartDate] = useState('');
+  const [discountEndDate, setDiscountEndDate] = useState('');
+
+  // NOTIFICATIONS
+  const [toast, setToast] = useState(null);
   const [confirmArchivePost, setConfirmArchivePost] = useState(null);
 
   const token = sessionStorage.getItem('auth_token');
@@ -74,12 +84,29 @@ function StaffPosts() {
     }
 
     if (!response.ok) {
+      const validationErrors = data.errors
+        ? Object.values(data.errors).flat().join(' ')
+        : '';
+
       throw new Error(
-        data.message || `Request failed. Status: ${response.status}`
+        validationErrors ||
+        data.message ||
+        `Request failed. Status: ${response.status}`
       );
     }
 
     return data;
+  };
+
+  // ========================================
+  // RESPONSE ARRAY HELPER
+  // ========================================
+
+  const getArray = (data, key) => {
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.[key])) return data[key];
+    if (Array.isArray(data?.data)) return data.data;
+    return [];
   };
 
   // ========================================
@@ -113,7 +140,7 @@ function StaffPosts() {
   };
 
   // ========================================
-  // FETCH ACTIVE POSTS
+  // FETCH POSTS
   // ========================================
 
   const fetchPosts = async () => {
@@ -126,7 +153,7 @@ function StaffPosts() {
       }
 
       const data = await apiRequest('/api/staff/posts');
-      const fetchedPosts = data.posts || data.data || [];
+      const fetchedPosts = getArray(data, 'posts');
 
       setPosts(fetchedPosts.filter((post) => !post.archive_at));
     } catch (err) {
@@ -136,12 +163,26 @@ function StaffPosts() {
     }
   };
 
+  // ========================================
+  // FETCH DISCOUNTS
+  // ========================================
+
+  const fetchDiscounts = async () => {
+    try {
+      const data = await apiRequest('/api/staff/discounts');
+      setDiscounts(getArray(data, 'discounts'));
+    } catch (err) {
+      console.error('Unable to fetch discounts:', err);
+    }
+  };
+
   useEffect(() => {
     fetchPosts();
+    fetchDiscounts();
   }, []);
 
   // ========================================
-  // RESET FORM
+  // RESET POST FORM
   // ========================================
 
   const resetForm = () => {
@@ -158,7 +199,7 @@ function StaffPosts() {
   };
 
   // ========================================
-  // OPEN CREATE FORM
+  // OPEN CREATE POST FORM
   // ========================================
 
   const openCreateForm = () => {
@@ -167,7 +208,7 @@ function StaffPosts() {
   };
 
   // ========================================
-  // OPEN EDIT FORM
+  // OPEN EDIT POST FORM
   // ========================================
 
   const openEditForm = (post) => {
@@ -280,7 +321,7 @@ function StaffPosts() {
   };
 
   // ========================================
-  // OPEN ARCHIVE CONFIRMATION
+  // ARCHIVE POST
   // ========================================
 
   const handleArchive = (post) => {
@@ -291,10 +332,6 @@ function StaffPosts() {
 
     setConfirmArchivePost(post);
   };
-
-  // ========================================
-  // CONFIRM ARCHIVE
-  // ========================================
 
   const confirmArchive = async () => {
     const post = confirmArchivePost;
@@ -364,6 +401,202 @@ function StaffPosts() {
   };
 
   // ========================================
+  // DATE HELPERS
+  // ========================================
+
+  const getTodayDate = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  };
+
+  const formatDate = (date) => {
+    if (!date) return '';
+    return String(date).substring(0, 10);
+  };
+
+  // ========================================
+  // DISCOUNTS LINKED TO EACH POST
+  // ========================================
+
+  const getPostDiscounts = (postId) => {
+    return discounts.filter(
+      (discount) => String(discount.post_id) === String(postId)
+    );
+  };
+
+  // ========================================
+  // RESET DISCOUNT FORM
+  // ========================================
+
+  const resetDiscountForm = () => {
+    setShowDiscountForm(false);
+    setDiscountPost(null);
+    setEditingDiscount(null);
+
+    setDiscountPercentage('');
+    setDiscountStartDate('');
+    setDiscountEndDate('');
+  };
+
+  // ========================================
+  // OPEN CREATE DISCOUNT FORM
+  // ========================================
+
+  const openDiscountForm = (post) => {
+    if (!post.post_id) {
+      showToast('Post ID is missing.', 'error');
+      return;
+    }
+
+    if (!isPostPublished(post)) {
+      showToast('Please publish this post before adding a promotion.', 'error');
+      return;
+    }
+
+    setDiscountPost(post);
+    setEditingDiscount(null);
+
+    setDiscountPercentage('');
+    setDiscountStartDate('');
+    setDiscountEndDate('');
+
+    setShowDiscountForm(true);
+  };
+
+  // ========================================
+  // OPEN EDIT DISCOUNT FORM
+  // ========================================
+
+  const openEditDiscount = (post, discount) => {
+    if (!discount.discount_id) {
+      showToast('Discount ID is missing.', 'error');
+      return;
+    }
+
+    setDiscountPost(post);
+    setEditingDiscount(discount);
+
+    setDiscountPercentage(String(discount.discount_percentage || ''));
+    setDiscountStartDate(formatDate(discount.start_date));
+    setDiscountEndDate(formatDate(discount.end_date));
+
+    setShowDiscountForm(true);
+  };
+
+  // ========================================
+  // SAVE DISCOUNT
+  // ========================================
+
+  const handleDiscountSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!discountPost?.post_id) {
+      showToast('Please select a valid post.', 'error');
+      return;
+    }
+
+    const percentage = Number(discountPercentage);
+
+    if (!percentage || percentage < 1 || percentage > 100) {
+      showToast('Discount must be between 1% and 100%.', 'error');
+      return;
+    }
+
+    if (!discountStartDate || !discountEndDate) {
+      showToast('Please select the promotion dates.', 'error');
+      return;
+    }
+
+    if (!editingDiscount && discountStartDate < getTodayDate()) {
+      showToast('Promotion start date cannot be in the past.', 'error');
+      return;
+    }
+
+    if (discountEndDate < discountStartDate) {
+      showToast('End date cannot be earlier than start date.', 'error');
+      return;
+    }
+
+    try {
+      setSavingDiscount(true);
+
+      const payload = {
+        post_id: Number(discountPost.post_id),
+        discount_percentage: percentage,
+        start_date: discountStartDate,
+        end_date: discountEndDate,
+      };
+
+      if (editingDiscount) {
+        await apiRequest(
+          `/api/staff/discounts/${editingDiscount.discount_id}`,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          }
+        );
+
+        showToast('Clinic-wide promotion updated successfully!');
+      } else {
+        await apiRequest('/api/staff/discounts', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        showToast('Clinic-wide promotion created successfully!');
+      }
+
+      resetDiscountForm();
+      await fetchDiscounts();
+    } catch (err) {
+      showToast(err.message || 'Unable to save promotion.', 'error');
+    } finally {
+      setSavingDiscount(false);
+    }
+  };
+
+  // ========================================
+  // DELETE DISCOUNT
+  // ========================================
+
+  const deleteDiscount = async (discount) => {
+    if (!discount.discount_id) {
+      showToast('Discount ID is missing.', 'error');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this promotion?'
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await apiRequest(
+        `/api/staff/discounts/${discount.discount_id}`,
+        {
+          method: 'DELETE',
+        }
+      );
+
+      await fetchDiscounts();
+      showToast('Promotion deleted successfully!');
+    } catch (err) {
+      showToast(err.message || 'Unable to delete promotion.', 'error');
+    }
+  };
+
+  // ========================================
   // SEARCH
   // ========================================
 
@@ -379,7 +612,7 @@ function StaffPosts() {
   return (
     <div className="staff-posts-page">
 
-      {/* CUSTOM TOAST NOTIFICATION */}
+      {/* TOAST */}
       {toast && (
         <div
           key={toast.id}
@@ -410,7 +643,7 @@ function StaffPosts() {
         </div>
       )}
 
-      {/* CUSTOM ARCHIVE CONFIRMATION MODAL */}
+      {/* ARCHIVE CONFIRMATION */}
       {confirmArchivePost && (
         <div
           className="staff-confirm-overlay"
@@ -452,25 +685,143 @@ function StaffPosts() {
         </div>
       )}
 
-      {/* PAGE HEADER */}
+      {/* DISCOUNT MODAL */}
+      {showDiscountForm && (
+        <div
+          className="staff-confirm-overlay staff-discount-overlay"
+          onClick={resetDiscountForm}
+        >
+          <div
+            className="staff-discount-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="staff-posts-form-header">
+              <div>
+                <h2>
+                  {editingDiscount
+                    ? 'Edit Clinic Promotion'
+                    : 'Create Clinic Promotion'}
+                </h2>
 
+                <p>
+                  Set a discount for the entire DentalSmart Clinic.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="staff-posts-close"
+                onClick={resetDiscountForm}
+                disabled={savingDiscount}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="staff-discount-post-reference">
+              <strong>Linked Clinic Post</strong>
+              <p>{discountPost?.caption || 'Clinic post'}</p>
+              <small>Post ID: {discountPost?.post_id}</small>
+            </div>
+
+            <form onSubmit={handleDiscountSubmit}>
+              <div className="staff-discount-form-grid">
+
+                <div className="staff-discount-field">
+                  <label>Discount Percentage (%)</label>
+
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="0.01"
+                    placeholder="Example: 20"
+                    value={discountPercentage}
+                    onChange={(e) => setDiscountPercentage(e.target.value)}
+                    required
+                  />
+
+                  <small>
+                    Enter a discount between 1% and 100%.
+                  </small>
+                </div>
+
+                <div className="staff-discount-field">
+                  <label>Promotion Start Date</label>
+
+                  <input
+                    type="date"
+                    min={editingDiscount ? undefined : getTodayDate()}
+                    value={discountStartDate}
+                    onChange={(e) => setDiscountStartDate(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="staff-discount-field">
+                  <label>Promotion End Date</label>
+
+                  <input
+                    type="date"
+                    min={discountStartDate || getTodayDate()}
+                    value={discountEndDate}
+                    onChange={(e) => setDiscountEndDate(e.target.value)}
+                    required
+                  />
+                </div>
+
+              </div>
+
+              <div className="staff-discount-schedules">
+                <div className="staff-discount-schedules-header">
+                  <div>
+                    <h3>Clinic-wide Promotion</h3>
+                    <p>
+                      This discount applies to eligible appointments booked
+                      within the promotion date range, regardless of dentist
+                      or dental service.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="staff-posts-form-actions">
+                <button
+                  type="button"
+                  className="staff-posts-cancel"
+                  onClick={resetDiscountForm}
+                  disabled={savingDiscount}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="staff-posts-submit"
+                  disabled={savingDiscount}
+                >
+                  {savingDiscount
+                    ? 'Saving...'
+                    : editingDiscount
+                      ? 'Update Promotion'
+                      : 'Save Promotion'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* PAGE HEADER */}
       <div className="staff-posts-header">
         <div>
           <h1>Posts Management</h1>
           <p>
-            Manage DentalSmart clinic announcements and publications.
+            Manage DentalSmart clinic announcements, publications, and promotions.
           </p>
         </div>
 
         <div className="staff-posts-header-actions">
-          <button
-            className="staff-posts-refresh"
-            onClick={fetchPosts}
-            disabled={loading}
-          >
-            Refresh
-          </button>
-
           <button
             className="staff-posts-create"
             onClick={openCreateForm}
@@ -480,8 +831,7 @@ function StaffPosts() {
         </div>
       </div>
 
-      {/* CREATE / EDIT FORM */}
-
+      {/* CREATE / EDIT POST FORM */}
       {showForm && (
         <div className="staff-posts-card staff-posts-form-card">
           <div className="staff-posts-form-header">
@@ -567,7 +917,6 @@ function StaffPosts() {
       )}
 
       {/* ACTIVE POSTS LIST */}
-
       <div className="staff-posts-card">
         <div className="staff-posts-toolbar">
           <input
@@ -605,6 +954,7 @@ function StaffPosts() {
           <div className="staff-posts-grid">
             {filteredPosts.map((post) => {
               const published = isPostPublished(post);
+              const postDiscounts = getPostDiscounts(post.post_id);
 
               return (
                 <div
@@ -645,6 +995,70 @@ function StaffPosts() {
                       {published ? 'Published' : 'Draft'}
                     </span>
 
+                    {/* POST PROMOTIONS */}
+                    <div className="staff-post-discounts">
+                      <div className="staff-post-discounts-heading">
+                        <strong>
+                          <i className="fa-solid fa-tags"></i>
+                          Clinic Promotions
+                        </strong>
+
+                        <span>{postDiscounts.length}</span>
+                      </div>
+
+                      {postDiscounts.length === 0 ? (
+                        <p className="staff-post-no-discount">
+                          No promotion added to this post.
+                        </p>
+                      ) : (
+                        postDiscounts.map((discount) => (
+                          <div
+                            className="staff-post-discount-item"
+                            key={discount.discount_id}
+                          >
+                            <div className="staff-post-discount-info">
+                              <strong>
+                                {Number(discount.discount_percentage)}% OFF
+                              </strong>
+
+                              <span>
+                                Entire DentalSmart Clinic
+                              </span>
+
+                              <small>
+                                {formatDate(discount.start_date)}
+                                {' to '}
+                                {formatDate(discount.end_date)}
+                              </small>
+
+                              <small>
+                                Status: {discount.status || 'active'}
+                              </small>
+                            </div>
+
+                            <div className="staff-post-discount-actions">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openEditDiscount(post, discount)
+                                }
+                              >
+                                Edit
+                              </button>
+
+                              <button
+                                type="button"
+                                className="delete"
+                                onClick={() => deleteDiscount(discount)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
                     <div className="staff-post-actions">
                       <button
                         type="button"
@@ -660,6 +1074,23 @@ function StaffPosts() {
                         disabled={archivingId === post.post_id}
                       >
                         {published ? 'Unpublish' : 'Publish'}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="staff-post-add-discount"
+                        onClick={() => openDiscountForm(post)}
+                        disabled={
+                          archivingId === post.post_id || !published
+                        }
+                        title={
+                          !published
+                            ? 'Publish this post before adding a promotion.'
+                            : 'Add a clinic-wide promotion'
+                        }
+                      >
+                        <i className="fa-solid fa-tags"></i>
+                        Add Discount
                       </button>
 
                       <button

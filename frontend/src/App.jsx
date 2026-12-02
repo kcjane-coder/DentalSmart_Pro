@@ -28,6 +28,7 @@ import AdminPatient from './pages/admin/AdminPatient';
 // Dentist
 import DentistLayout from './components/DentistLayout';
 import DentistDashboard from './pages/dentist/DentistDashboard';
+import DentistNotifications from './pages/dentist/DentistNotifications';
 import GiveSchedule from './pages/dentist/GiveSchedule';
 import DentistPatient from './pages/dentist/DentistPatient';
 
@@ -63,7 +64,6 @@ function App() {
           element={<GoogleCallback />}
         />
 
-
         {/* PATIENT PAGES */}
 
         <Route path="/patient" element={<PatientLayout />}>
@@ -94,7 +94,6 @@ function App() {
           />
 
         </Route>
-
 
         {/* ADMIN PAGES */}
 
@@ -131,7 +130,6 @@ function App() {
           />
 
         </Route>
-
 
         {/* STAFF PAGES */}
 
@@ -184,7 +182,6 @@ function App() {
 
         </Route>
 
-
         {/* DENTIST PAGES */}
 
         <Route path="/dentist" element={<DentistLayout />}>
@@ -192,6 +189,11 @@ function App() {
           <Route
             path="dashboard"
             element={<DentistDashboard />}
+          />
+
+          <Route
+            path="notifications"
+            element={<DentistNotifications />}
           />
 
           <Route

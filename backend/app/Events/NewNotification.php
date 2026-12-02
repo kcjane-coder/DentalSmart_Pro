@@ -12,7 +12,6 @@ class NewNotification implements ShouldBroadcastNow
     use Dispatchable, SerializesModels;
 
     public $notification;
-
     public $userId;
 
     public function __construct($notification)
@@ -36,7 +35,14 @@ class NewNotification implements ShouldBroadcastNow
     public function broadcastWith(): array
     {
         return [
-            'notification' => $this->notification,
+            'notification' => [
+                'notification_id' => $this->notification->notification_id,
+                'user_id' => $this->notification->user_id,
+                'appointment_id' => $this->notification->appointment_id,
+                'message' => $this->notification->message,
+                'is_read' => (bool) $this->notification->is_read,
+                'created_at' => $this->notification->created_at,
+            ],
         ];
     }
 }

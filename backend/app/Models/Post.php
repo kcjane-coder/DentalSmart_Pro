@@ -31,4 +31,14 @@ class Post extends Model
     {
         return 'post_id';
     }
+
+    // Relationship to discounts
+    public function discounts()
+    {
+        return $this->hasMany(
+            Discount::class,
+            'post_id',
+            'post_id'
+        );
+    }
 }

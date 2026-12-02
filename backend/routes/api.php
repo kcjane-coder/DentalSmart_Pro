@@ -17,6 +17,7 @@ use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PostInteractionController;
+use App\Http\Controllers\DiscountController;
 
 // Authentication
 use App\Http\Controllers\Api\LoginController;
@@ -88,14 +89,21 @@ Route::post('/forgot-password', [
 
 Route::middleware('auth:sanctum')->group(function () {
 
+    // ========================================
     // AUTHENTICATED USER
+    // ========================================
+
     Route::get('/user', function (Request $request) {
         return response()->json([
             'user' => $request->user()
         ]);
     });
 
+
+    // ========================================
     // PROFILE
+    // ========================================
+
     Route::get('/profile', function (Request $request) {
         return response()->json([
             'user' => $request->user()
@@ -173,6 +181,19 @@ Route::middleware('auth:sanctum')->group(function () {
         AuthController::class,
         'logout'
     ]);
+
+
+    // ========================================
+    // GENERAL APPOINTMENT ROUTES
+    // Used by Dentist Dashboard and other
+    // authenticated appointment operations.
+    // ========================================
+
+    Route::apiResource(
+        'appointments',
+        AppointmentController::class
+    );
+
 
     // ========================================
     // AI APPOINTMENT ASSISTANT - PATIENT ONLY
@@ -281,11 +302,13 @@ Route::middleware('auth:sanctum')->group(function () {
         ->prefix('staff')
         ->group(function () {
 
+            // SCHEDULES
             Route::get('/schedules', [
                 ScheduleController::class,
                 'staffIndex'
             ]);
 
+            // APPOINTMENTS
             Route::apiResource(
                 'appointments',
                 AppointmentController::class
@@ -364,6 +387,18 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::apiResource(
                 'services',
                 ServiceController::class
+            );
+
+            // DISCOUNTS / PROMOTIONS
+
+            Route::get('/discounts/options', [
+                DiscountController::class,
+                'options'
+            ]);
+
+            Route::apiResource(
+                'discounts',
+                DiscountController::class
             );
         });
 

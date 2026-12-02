@@ -25,6 +25,7 @@ function getPhotoUrl(url) {
 function StaffLayout() {
   const navigate = useNavigate();
   const [user, setUser] = useState(getStoredUser);
+  const [refreshing, setRefreshing] = useState(false);
 
   // UPDATE SIDEBAR USER INFORMATION
   useEffect(() => {
@@ -38,6 +39,14 @@ function StaffLayout() {
       window.removeEventListener('userUpdated', updateUser);
     };
   }, []);
+
+  // REFRESH CURRENT PAGE
+  const handleRefresh = () => {
+    if (refreshing) return;
+
+    setRefreshing(true);
+    window.location.reload();
+  };
 
   // LOGOUT
   const handleLogout = async () => {
@@ -100,7 +109,6 @@ function StaffLayout() {
             Schedules
           </NavLink>
 
-          {/* NEW SERVICES MENU */}
           <NavLink to="/staff/services" className="staff-nav-link">
             <i className="fa-solid fa-tooth"></i>
             Services
@@ -177,11 +185,29 @@ function StaffLayout() {
 
         {/* TOPBAR */}
         <header className="admin-topbar">
+
           <div className="admin-topbar-right">
+
+            {/* GLOBAL REFRESH BUTTON */}
+            <button
+              type="button"
+              className={`staff-topbar-refresh ${refreshing ? 'refreshing' : ''}`}
+              onClick={handleRefresh}
+              disabled={refreshing}
+              title="Refresh current page"
+            >
+              <i className="fa-solid fa-rotate"></i>
+              <span>
+                {refreshing ? 'Refreshing...' : 'Refresh'}
+              </span>
+            </button>
+
+            {/* CLINIC STATUS */}
             <span className="clinic-status">
               <span></span>
               Clinic Online
             </span>
+
           </div>
         </header>
 

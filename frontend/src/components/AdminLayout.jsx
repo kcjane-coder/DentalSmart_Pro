@@ -1,6 +1,6 @@
+
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-
 
 const API_URL = 'http://127.0.0.1:8000';
 
@@ -25,6 +25,7 @@ function getPhotoUrl(url) {
 function AdminLayout() {
   const navigate = useNavigate();
   const [user, setUser] = useState(getStoredUser);
+  const [refreshing, setRefreshing] = useState(false);
 
   // UPDATE SIDEBAR USER INFORMATION
   useEffect(() => {
@@ -38,6 +39,14 @@ function AdminLayout() {
       window.removeEventListener('userUpdated', updateUser);
     };
   }, []);
+
+  // GLOBAL REFRESH
+  const handleRefresh = () => {
+    if (refreshing) return;
+
+    setRefreshing(true);
+    window.location.reload();
+  };
 
   // LOGOUT
   async function handleLogout() {
@@ -125,13 +134,12 @@ function AdminLayout() {
           <div className="admin-user">
 
             <div className="admin-user-avatar">
-             {user.profile_photo_url ? (
+              {user.profile_photo_url ? (
                 <img
                   src={getPhotoUrl(user.profile_photo_url)}
                   alt="Patient Profile"
                   key={user.profile_photo_url}
                 />
-
               ) : (
                 <i className="fa-solid fa-user"></i>
               )}
@@ -160,21 +168,32 @@ function AdminLayout() {
       </aside>
 
       {/* MAIN CONTENT */}
-        <main className="admin-main">
+      <main className="admin-main">
 
-          {/* TOPBAR */}
-          <header className="admin-topbar">
+        {/* TOPBAR */}
+        <header className="admin-topbar">
 
-            <div className="admin-topbar-right">
+          <div className="admin-topbar-right">
 
-              <span className="clinic-status">
-                <span></span>
-                Clinic Online
-              </span>
+            <button
+              type="button"
+              className={`staff-topbar-refresh ${refreshing ? 'refreshing' : ''}`}
+              onClick={handleRefresh}
+              disabled={refreshing}
+              title="Refresh current page"
+            >
+              <i className="fa-solid fa-rotate"></i>
+              <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+            </button>
 
-            </div>
+            <span className="clinic-status">
+              <span></span>
+              Clinic Online
+            </span>
 
-          </header>
+          </div>
+
+        </header>
 
         <Outlet />
 

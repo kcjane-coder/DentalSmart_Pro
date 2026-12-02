@@ -19,6 +19,7 @@ function PatientDashboard() {
   const [commentErrors, setCommentErrors] = useState({});
   const [submittingComments, setSubmittingComments] = useState({});
   const [deletingComments, setDeletingComments] = useState({});
+  const [likingPosts, setLikingPosts] = useState({});
 
   const [commentToDelete, setCommentToDelete] = useState(null);
 
@@ -95,7 +96,14 @@ function PatientDashboard() {
         );
       }
 
-      setPosts(postsData.posts || []);
+      setPosts(
+        (postsData.posts || []).map((post) => ({
+          ...post,
+          comments_count: Number(post.comments_count ?? 0),
+          likes_count: Number(post.likes_count ?? 0),
+          liked_by_me: Boolean(post.liked_by_me),
+        }))
+      );
 
     } catch (err) {
       console.error('Dashboard error:', err);
@@ -136,15 +144,29 @@ function PatientDashboard() {
         );
       }
 
+      const loadedComments = data.comments || [];
+
       setComments((previous) => ({
         ...previous,
-        [postId]: data.comments || [],
+        [postId]: loadedComments,
       }));
 
       setCommentsLoaded((previous) => ({
         ...previous,
         [postId]: true,
       }));
+
+      // Keep comment count synchronized with database
+      setPosts((previous) =>
+        previous.map((post) =>
+          String(post.post_id) === String(postId)
+            ? {
+                ...post,
+                comments_count: loadedComments.length,
+              }
+            : post
+        )
+      );
 
     } catch (err) {
       console.error('Comments error:', err);
@@ -178,6 +200,13 @@ function PatientDashboard() {
 
   // LIKE / UNLIKE
   const handleLike = async (postId) => {
+    if (likingPosts[postId]) return;
+
+    setLikingPosts((previous) => ({
+      ...previous,
+      [postId]: true,
+    }));
+
     try {
       const response = await fetch(
         `${API_URL}/api/patient/posts/${postId}/like`,
@@ -200,15 +229,21 @@ function PatientDashboard() {
           String(post.post_id) === String(postId)
             ? {
                 ...post,
-                liked_by_me: data.liked,
-                likes_count: data.likes_count,
+                liked_by_me: Boolean(data.liked),
+                likes_count: Number(data.likes_count ?? post.likes_count),
               }
             : post
         )
       );
 
     } catch (err) {
+      console.error('Like error:', err);
       alert(err.message);
+    } finally {
+      setLikingPosts((previous) => ({
+        ...previous,
+        [postId]: false,
+      }));
     }
   };
 
@@ -283,6 +318,17 @@ function PatientDashboard() {
           data.comment,
         ],
       }));
+
+      setPosts((previous) =>
+        previous.map((post) =>
+          String(post.post_id) === String(postId)
+            ? {
+                ...post,
+                comments_count: (Number(post.comments_count) || 0) + 1,
+              }
+            : post
+        )
+      );
 
       setCommentInputs((previous) => ({
         ...previous,
@@ -364,6 +410,20 @@ function PatientDashboard() {
           (comment) => String(comment.id) !== String(commentId)
         ),
       }));
+
+      setPosts((previous) =>
+        previous.map((post) =>
+          String(post.post_id) === String(postId)
+            ? {
+                ...post,
+                comments_count: Math.max(
+                  0,
+                  (Number(post.comments_count) || 0) - 1
+                ),
+              }
+            : post
+        )
+      );
 
       setCommentToDelete(null);
 
@@ -489,6 +549,7 @@ function PatientDashboard() {
                   type="button"
                   onClick={() => handleLike(post.post_id)}
                   className={post.liked_by_me ? 'liked' : ''}
+                  disabled={!!likingPosts[post.post_id]}
                 >
                   <i
                     className={
@@ -499,7 +560,11 @@ function PatientDashboard() {
                   ></i>
 
                   <span>
-                    {post.liked_by_me ? 'Liked' : 'Like'}
+                    {likingPosts[post.post_id]
+                      ? 'Please wait...'
+                      : post.liked_by_me
+                        ? 'Liked'
+                        : 'Like'}
                     {' '}({post.likes_count || 0})
                   </span>
                 </button>
@@ -512,7 +577,7 @@ function PatientDashboard() {
 
                   <span>
                     {showComments[post.post_id] ? 'Hide Comments' : 'Comment'}
-                    {' '}({(comments[post.post_id] || []).length})
+                    {' '}({post.comments_count ?? 0})
                   </span>
                 </button>
 
@@ -557,7 +622,6 @@ function PatientDashboard() {
                               {comment.user_name || 'Patient'}
                             </strong>
 
-                            {/* DELETE BUTTON FOR OWN COMMENT ONLY */}
                             {currentUserId !== null &&
                               String(comment.user_id) === String(currentUserId) && (
                                 <button
@@ -591,7 +655,6 @@ function PatientDashboard() {
 
                   </div>
 
-                  {/* COMMENT ERROR */}
                   {commentErrors[post.post_id] &&
                     commentsLoaded[post.post_id] && (
                       <p className="dashboard-comment-error">

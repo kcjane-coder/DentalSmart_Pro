@@ -19,6 +19,31 @@ class PostController extends Controller
     }
 
     // ========================================
+    // COMMON POST COUNTS
+    // ========================================
+
+    private function addPostCounts($query, $userId)
+    {
+        return $query->addSelect([
+            // TOTAL LIKES
+            'likes_count' => DB::table('post_likes')
+                ->selectRaw('COUNT(*)')
+                ->whereColumn('post_likes.post_id', 'posts.post_id'),
+
+            // CHECK IF CURRENT USER LIKED THE POST
+            'liked_by_me' => DB::table('post_likes')
+                ->selectRaw('COUNT(*) > 0')
+                ->whereColumn('post_likes.post_id', 'posts.post_id')
+                ->where('post_likes.user_id', $userId),
+
+            // TOTAL COMMENTS
+            'comments_count' => DB::table('post_comments')
+                ->selectRaw('COUNT(*)')
+                ->whereColumn('post_comments.post_id', 'posts.post_id'),
+        ]);
+    }
+
+    // ========================================
     // DISPLAY ACTIVE POSTS
     // Staff: All active posts
     // Patient: Published active posts only
@@ -29,18 +54,11 @@ class PostController extends Controller
         $userId = $request->user()->id;
 
         $query = Post::query()
-            ->whereNull('archive_at')
-            ->addSelect([
-                'likes_count' => DB::table('post_likes')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('post_likes.post_id', 'posts.post_id'),
+            ->whereNull('archive_at');
 
-                'liked_by_me' => DB::table('post_likes')
-                    ->selectRaw('COUNT(*) > 0')
-                    ->whereColumn('post_likes.post_id', 'posts.post_id')
-                    ->where('post_likes.user_id', $userId),
-            ])
-            ->orderByDesc('created_at');
+        $this->addPostCounts($query, $userId);
+
+        $query->orderByDesc('created_at');
 
         if ($request->user()->role === 'patient') {
             $query->where('is_published', true);
@@ -98,9 +116,14 @@ class PostController extends Controller
 
     public function show(Request $request, $postId)
     {
-        $post = Post::where('post_id', $postId)
-            ->whereNull('archive_at')
-            ->first();
+        $userId = $request->user()->id;
+
+        $query = Post::where('post_id', $postId)
+            ->whereNull('archive_at');
+
+        $this->addPostCounts($query, $userId);
+
+        $post = $query->first();
 
         if (!$post) {
             return response()->json([
@@ -185,7 +208,6 @@ class PostController extends Controller
 
     // ========================================
     // ARCHIVE POST - STAFF ONLY
-    // Keeps the post in the database
     // ========================================
 
     public function archive(Request $request, $postId)
@@ -230,19 +252,11 @@ class PostController extends Controller
 
         $userId = $request->user()->id;
 
-        $posts = Post::whereNotNull('archive_at')
-            ->addSelect([
-                'likes_count' => DB::table('post_likes')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('post_likes.post_id', 'posts.post_id'),
+        $query = Post::whereNotNull('archive_at');
 
-                'liked_by_me' => DB::table('post_likes')
-                    ->selectRaw('COUNT(*) > 0')
-                    ->whereColumn('post_likes.post_id', 'posts.post_id')
-                    ->where('post_likes.user_id', $userId),
-            ])
-            ->orderByDesc('archive_at')
-            ->get();
+        $this->addPostCounts($query, $userId);
+
+        $posts = $query->orderByDesc('archive_at')->get();
 
         return response()->json([
             'message' => 'Archived posts retrieved successfully.',
@@ -284,7 +298,6 @@ class PostController extends Controller
 
     // ========================================
     // PERMANENT DELETE - STAFF ONLY
-    // Deletes database record and image file
     // Archived posts only
     // ========================================
 
@@ -307,7 +320,7 @@ class PostController extends Controller
             ], 404);
         }
 
-        // Delete image from storage
+        // DELETE IMAGE FROM STORAGE
         $imagePaths = array_unique(array_filter([
             $post->image,
             $post->media_path,
@@ -317,7 +330,7 @@ class PostController extends Controller
             Storage::disk('public')->delete($path);
         }
 
-        // Permanently delete post
+        // PERMANENTLY DELETE POST
         $post->delete();
 
         return response()->json([

@@ -11,7 +11,6 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class AppointmentController extends Controller
 {
-    // Used only for old appointments that do not have a service assigned.
     private const DEFAULT_DURATION = 15;
 
     /*
@@ -150,7 +149,6 @@ class AppointmentController extends Controller
             $existingEnd = $existingStart->copy()
                 ->addMinutes($existingDuration);
 
-            // Overlapping appointment intervals are not allowed.
             if (
                 $requestedStart->lt($existingEnd) &&
                 $requestedEnd->gt($existingStart)
@@ -201,7 +199,6 @@ class AppointmentController extends Controller
             );
         }
 
-        // Slot starts must follow the selected service duration.
         if (
             $start->diffInMinutes($requestedStart) % $duration !== 0
         ) {
@@ -382,6 +379,49 @@ class AppointmentController extends Controller
                 ->where('appointments.appointment_id', $appointmentId)
                 ->first();
 
+            // Notify assigned dentist.
+
+       // Notify the dentist assigned to this appointment.
+
+\Log::info('DENTIST NOTIFICATION: checking appointment', [
+    'appointment_id' => $appointmentId,
+]);
+
+$dentistUserId = DB::table('appointments as a')
+    ->join('schedules as s', 'a.schedule_id', '=', 's.schedule_id')
+    ->join('dentists as d', 's.dentist_id', '=', 'd.dentist_id')
+    ->where('a.appointment_id', $appointmentId)
+    ->value('d.user_id');
+
+\Log::info('DENTIST NOTIFICATION: target found', [
+    'appointment_id' => $appointmentId,
+    'dentist_user_id' => $dentistUserId,
+]);
+
+if ($dentistUserId) {
+    $patientName = trim(
+        ($appointmentDetails->patient_first_name ?? '') . ' ' .
+        ($appointmentDetails->patient_last_name ?? '')
+    );
+
+    $serviceName = $appointmentDetails->service_name
+        ?? 'Dental Service';
+
+    $notification = $this->createNotification(
+        $dentistUserId,
+        $appointmentId,
+        "New appointment booked by {$patientName} for {$serviceName}."
+    );
+
+    \Log::info('DENTIST NOTIFICATION: created successfully', [
+        'notification_id' => $notification->notification_id,
+        'user_id' => $notification->user_id,
+        'appointment_id' => $notification->appointment_id,
+    ]);
+}
+
+            // Notify all staff.
+
             $staffUsers = DB::table('users')
                 ->where('role', 'staff')
                 ->get();
@@ -522,11 +562,7 @@ class AppointmentController extends Controller
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | ROLE PERMISSIONS
-        |--------------------------------------------------------------------------
-        */
+        // Role permissions.
 
         if ($role === 'patient') {
             if (
@@ -641,7 +677,6 @@ class AppointmentController extends Controller
         try {
             DB::transaction(function () use (
                 $validated,
-                $appointment,
                 $scheduleId,
                 $date,
                 $time,
@@ -717,6 +752,7 @@ class AppointmentController extends Controller
             });
 
             // Notify patient when appointment status changes.
+
             if (isset($validated['status'])) {
                 $updatedAppointment = DB::table('appointments')
                     ->where('appointment_id', $id)
@@ -934,6 +970,8 @@ class AppointmentController extends Controller
             )
             ->where('schedules.dentist_id', $dentistId);
 
+        // Today's statistics.
+
         $totalToday = (clone $baseQuery)
             ->where('appointments.appointment_date', $todayDate)
             ->where('appointments.status', '!=', 'cancelled')
@@ -957,6 +995,12 @@ class AppointmentController extends Controller
                 $weekEnd->toDateString()
             ])
             ->count();
+
+        /*
+         * IMPORTANT:
+         * No date filter and no cancelled-status filter here.
+         * This returns ALL appointments for the dentist.
+         */
 
         $appointments = DB::table('appointments')
             ->join(
@@ -984,8 +1028,6 @@ class AppointmentController extends Controller
                 'services.service_id'
             )
             ->where('schedules.dentist_id', $dentistId)
-            ->where('appointments.appointment_date', $todayDate)
-            ->where('appointments.status', '!=', 'cancelled')
             ->select(
                 'appointments.appointment_id',
                 'appointments.appointment_date',
@@ -998,6 +1040,7 @@ class AppointmentController extends Controller
                 'patient_users.first_name as patient_first_name',
                 'patient_users.last_name as patient_last_name'
             )
+            ->orderByDesc('appointments.appointment_date')
             ->orderBy('appointments.appointment_time')
             ->get();
 

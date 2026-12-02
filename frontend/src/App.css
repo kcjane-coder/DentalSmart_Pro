@@ -5084,6 +5084,8 @@ html {
   .dental-ai-send-button {
     padding: 11px 13px;
   }
+
+  
 }
 
 
@@ -13797,4 +13799,1098 @@ html {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+
+/* ==========================================
+   STAFF POSTS - DISCOUNT MANAGEMENT
+========================================== */
+
+.staff-discount-overlay {
+  z-index: 1200;
+  overflow-y: auto;
+  padding: 25px 15px;
+}
+
+.staff-discount-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 15px 50px rgba(15, 23, 42, 0.2);
+  animation: discountModalIn 0.2s ease;
+}
+
+@keyframes discountModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* MODAL HEADER */
+
+.staff-discount-modal .staff-posts-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.staff-discount-modal .staff-posts-form-header h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.staff-discount-modal .staff-posts-form-header p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* SELECTED POST */
+
+.staff-discount-post-reference {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 22px;
+}
+
+.staff-discount-post-reference strong {
+  display: block;
+  color: #1d4ed8;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+
+.staff-discount-post-reference p {
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 5px;
+  overflow-wrap: anywhere;
+}
+
+.staff-discount-post-reference small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* FORM GRID */
+
+.staff-discount-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.staff-discount-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staff-discount-field label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.staff-discount-field input,
+.staff-discount-field select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  outline: none;
+  transition: 0.2s ease;
+  box-sizing: border-box;
+}
+
+.staff-discount-field input:focus,
+.staff-discount-field select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.staff-discount-field input::placeholder {
+  color: #94a3b8;
+}
+
+/* SCHEDULE SECTION */
+
+.staff-discount-schedules {
+  margin-top: 26px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #f8fafc;
+}
+
+.staff-discount-schedules-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.staff-discount-schedules-header h3 {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.staff-discount-schedules-header p {
+  color: #64748b;
+  font-size: 12px;
+  margin: 5px 0 0;
+  line-height: 1.5;
+}
+
+.staff-discount-schedules-header > span {
+  flex-shrink: 0;
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-radius: 20px;
+  padding: 6px 11px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.staff-discount-empty {
+  color: #64748b;
+  font-size: 13px;
+  text-align: center;
+  padding: 20px 10px;
+  margin: 0;
+}
+
+/* SCHEDULE OPTIONS */
+
+.staff-discount-schedule-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.staff-discount-schedule-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.staff-discount-schedule-option:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.staff-discount-schedule-option:has(input:checked) {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.staff-discount-schedule-option input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #2563eb;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.staff-discount-schedule-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.staff-discount-schedule-option strong {
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.staff-discount-schedule-option small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* DISCOUNT FORM BUTTONS */
+
+.staff-discount-modal .staff-posts-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.staff-discount-modal .staff-posts-cancel,
+.staff-discount-modal .staff-posts-submit {
+  min-width: 125px;
+  height: 42px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.staff-discount-modal .staff-posts-cancel {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.staff-discount-modal .staff-posts-cancel:hover {
+  background: #e2e8f0;
+}
+
+.staff-discount-modal .staff-posts-submit {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.staff-discount-modal .staff-posts-submit:hover {
+  background: #1d4ed8;
+}
+
+.staff-discount-modal button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   POST DISCOUNT DISPLAY
+========================================== */
+
+.staff-post-discounts {
+  margin-top: 16px;
+  padding: 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.staff-post-discounts-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.staff-post-discounts-heading strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #334155;
+  font-size: 13px;
+}
+
+.staff-post-discounts-heading strong i {
+  color: #2563eb;
+}
+
+.staff-post-discounts-heading > span {
+  min-width: 23px;
+  height: 23px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.staff-post-no-discount {
+  color: #94a3b8;
+  font-size: 12px;
+  margin: 0;
+}
+
+/* INDIVIDUAL DISCOUNT */
+
+.staff-post-discount-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.staff-post-discount-item + .staff-post-discount-item {
+  margin-top: 9px;
+}
+
+.staff-post-discount-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.staff-post-discount-info > strong {
+  color: #15803d;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.staff-post-discount-info > span {
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.staff-post-discount-info small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* DISCOUNT ACTIONS */
+
+.staff-post-discount-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.staff-post-discount-actions button {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.staff-post-discount-actions button:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.staff-post-discount-actions button.delete {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.staff-post-discount-actions button.delete:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+/* ADD DISCOUNT BUTTON */
+
+.staff-post-actions .staff-post-add-discount {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+}
+
+.staff-post-actions .staff-post-add-discount:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.staff-post-actions .staff-post-add-discount i {
+  margin-right: 5px;
+}
+
+/* ==========================================
+   RESPONSIVE MODAL
+========================================== */
+
+@media (max-width: 650px) {
+  .staff-discount-modal {
+    padding: 20px;
+  }
+
+  .staff-discount-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-discount-schedule-list {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-post-discount-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .staff-post-discount-actions {
+    width: 100%;
+  }
+
+  .staff-discount-modal .staff-posts-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .staff-discount-modal .staff-posts-cancel,
+  .staff-discount-modal .staff-posts-submit {
+    width: 100%;
+  }
+}
+
+
+/* STAFF TOPBAR REFRESH BUTTON */
+
+.staff-topbar-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.staff-topbar-refresh:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.staff-topbar-refresh:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.staff-topbar-refresh.refreshing i {
+  animation: staffRefreshSpin 0.8s linear infinite;
+}
+
+@keyframes staffRefreshSpin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.admin-topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+
+
+/* =========================================
+   DENTIST NOTIFICATION BELL
+========================================= */
+
+.dentist-notification-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.dentist-heading-actions .schedule-notification {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.dentist-heading-actions .schedule-notification:hover {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #bfdbfe;
+}
+
+.dentist-heading-actions .schedule-notification i {
+  font-size: 17px;
+}
+
+.dentist-notification-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  background: #ef4444;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* =========================================
+   NOTIFICATION DROPDOWN
+========================================= */
+
+.dentist-notification-dropdown {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  width: 370px;
+  max-width: calc(100vw - 35px);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.14);
+  z-index: 9999;
+  overflow: hidden;
+}
+
+.dentist-notification-header {
+  padding: 17px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.dentist-notification-header h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dentist-notification-header span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.dentist-notification-header button {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dentist-notification-header button:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.dentist-notification-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.dentist-notification-item {
+  position: relative;
+  width: 100%;
+  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.dentist-notification-item:hover {
+  background: #f8fafc;
+}
+
+.dentist-notification-item.unread {
+  background: #eff6ff;
+}
+
+.dentist-notification-item.unread:hover {
+  background: #dbeafe;
+}
+
+.dentist-notification-icon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dbeafe;
+  color: #2563eb;
+}
+
+.dentist-notification-icon i {
+  font-size: 15px;
+}
+
+.dentist-notification-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dentist-notification-message {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #334155;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.dentist-notification-time {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.dentist-notification-unread-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #2563eb;
+}
+
+.dentist-notification-empty {
+  padding: 35px 15px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.dentist-notification-empty i {
+  font-size: 25px;
+  margin-bottom: 10px;
+}
+
+.dentist-notification-empty p {
+  margin: 8px 0 0;
+}
+
+.dentist-notification-error {
+  margin: 0;
+  padding: 10px 15px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 11px;
+}
+
+.dentist-notification-footer {
+  padding: 11px;
+  text-align: center;
+  border-top: 1px solid #f1f5f9;
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+
+
+/* DENTIST NOTIFICATIONS */
+
+.dentist-notifications-page {
+    padding: 28px;
+    min-height: 100vh;
+    background: #F8FAFC;
+    font-family: Inter, sans-serif;
+}
+
+.dentist-notifications-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    gap: 15px;
+}
+
+.dentist-notifications-header h1 {
+    font-size: 25px;
+    font-weight: 700;
+    color: #0F172A;
+    margin: 0 0 7px;
+}
+
+.dentist-notifications-header p {
+    color: #64748B;
+    font-size: 14px;
+    margin: 0;
+}
+
+.dentist-mark-all-btn {
+    background: #2563EB;
+    color: white;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dentist-mark-all-btn:disabled {
+    background: #CBD5E1;
+    cursor: not-allowed;
+}
+
+.dentist-notification-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.dentist-notification-stat {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.dentist-notification-stat span {
+    font-size: 13px;
+    color: #64748B;
+}
+
+.dentist-notification-stat h2 {
+    margin: 10px 0 0;
+    font-size: 27px;
+    color: #1E293B;
+}
+
+.dentist-notification-list {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.dentist-notification-list-header {
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+.dentist-notification-list-header h3 {
+    margin: 0;
+    color: #1E293B;
+    font-size: 16px;
+}
+
+.dentist-notification-list-header button {
+    border: none;
+    background: transparent;
+    color: #2563EB;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dentist-notification-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    padding: 20px;
+    border-bottom: 1px solid #F1F5F9;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.dentist-notification-card:last-child {
+    border-bottom: none;
+}
+
+.dentist-notification-card:hover {
+    background: #F8FAFC;
+}
+
+.dentist-notification-card.is-unread {
+    background: #EFF6FF;
+}
+
+.dentist-notification-icon {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border-radius: 50%;
+    background: #DBEAFE;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 18px;
+}
+
+.dentist-notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.dentist-notification-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.dentist-notification-message {
+    font-size: 14px;
+    color: #1E293B;
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+.dentist-unread-dot {
+    width: 9px;
+    height: 9px;
+    min-width: 9px;
+    border-radius: 50%;
+    background: #2563EB;
+}
+
+.dentist-notification-date {
+    display: block;
+    font-size: 12px;
+    color: #94A3B8;
+    margin-top: 6px;
+}
+
+.dentist-notification-action {
+    color: #2563EB;
+    font-size: 12px;
+    font-weight: 600;
+    padding-top: 5px;
+}
+
+.dentist-notification-details {
+    background: white;
+    border: 1px solid #DBEAFE;
+    border-radius: 9px;
+    padding: 15px;
+    margin-top: 15px;
+    cursor: default;
+}
+
+.dentist-notification-details h4 {
+    margin: 0 0 12px;
+    color: #1E293B;
+    font-size: 14px;
+}
+
+.dentist-notification-details p {
+    font-size: 13px;
+    color: #64748B;
+    margin: 8px 0;
+}
+
+.dentist-notification-details strong {
+    color: #334155;
+}
+
+.dentist-notification-empty {
+    padding: 55px 20px;
+    text-align: center;
+    color: #64748B;
+    font-size: 14px;
+}
+
+.dentist-notification-empty-icon {
+    font-size: 30px;
+    margin-bottom: 12px;
+}
+
+.dentist-notification-empty h3 {
+    color: #1E293B;
+    margin: 0 0 8px;
+}
+
+.dentist-notification-empty p {
+    margin: 0;
+}
+
+.dentist-notification-error {
+    padding: 30px;
+    color: #DC2626;
+    text-align: center;
+}
+
+.dentist-notification-error button {
+    display: block;
+    margin: 12px auto 0;
+    padding: 9px 16px;
+    background: #2563EB;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+
+
+/* DENTIST SIDEBAR NOTIFICATION BADGE */
+
+.dentist-sidebar-notification-badge {
+    margin-left: auto;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 6px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 20px;
+    background: #EF4444;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+
+.dentist-notification-container {
+    position: relative;
+    display: inline-flex;
+}
+
+.schedule-notification {
+    position: relative;
+}
+
+.dentist-notification-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #DC2626;
+    color: #FFFFFF;
+    border: 2px solid #FFFFFF;
+    border-radius: 50px;
+    font-size: 10px;
+    font-weight: 700;
+    z-index: 10;
+}
+
+.dentist-sidebar-notification-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    margin-left: auto;
+    background-color: #e53935;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    border-radius: 50%;
+}
+
+.notifications-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.notification-refresh-btn {
+    border: 1px solid #dce5eb;
+    background: #ffffff;
+    color: #167d91;
+    padding: 9px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.notification-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+}
+
+.notification-read-btn {
+    border: none;
+    background: #e8f5f8;
+    color: #167d91;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.notification-read-btn:hover {
+    background: #167d91;
+    color: #ffffff;
+}
+
+.notification-read-label {
+    color: #7b8794;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.notification-unread-count {
+    margin-bottom: 16px;
+    color: #64748b;
+    font-size: 14px;
 }

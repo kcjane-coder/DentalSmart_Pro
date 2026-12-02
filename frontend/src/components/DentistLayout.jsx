@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+
+import { useEffect, useState, useCallback } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import '../App.css';
 
@@ -24,7 +25,34 @@ function getPhotoUrl(url) {
 
 function DentistLayout() {
   const navigate = useNavigate();
+
   const [user, setUser] = useState(getStoredUser);
+  const [refreshing, setRefreshing] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // FETCH UNREAD NOTIFICATIONS
+  const fetchUnreadCount = useCallback(async () => {
+    const token = sessionStorage.getItem('auth_token');
+
+    if (!token) return;
+
+    try {
+      const response = await fetch(`${API_URL}/api/notifications`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      setUnreadCount(Number(data.unread_count) || 0);
+    } catch (error) {
+      console.error('Notification count error:', error);
+    }
+  }, []);
 
   // UPDATE USER INFORMATION
   useEffect(() => {
@@ -38,6 +66,23 @@ function DentistLayout() {
       window.removeEventListener('userUpdated', updateUser);
     };
   }, []);
+
+  // NOTIFICATION REFRESH
+  useEffect(() => {
+    fetchUnreadCount();
+
+    const interval = setInterval(fetchUnreadCount, 30000);
+
+    return () => clearInterval(interval);
+  }, [fetchUnreadCount]);
+
+  // GLOBAL REFRESH
+  const handleRefresh = () => {
+    if (refreshing) return;
+
+    setRefreshing(true);
+    window.location.reload();
+  };
 
   // LOGOUT
   async function handleLogout() {
@@ -66,12 +111,6 @@ function DentistLayout() {
   const fullName =
     `${user.first_name || ''} ${user.last_name || ''}`.trim();
 
-  const navClass = ({ isActive }) =>
-    isActive
-      ? 'dentist-nav-link active'
-      : 'dentist-nav-link';
-
-
   return (
     <div className="dentist-layout">
       <aside className="dentist-sidebar">
@@ -94,25 +133,54 @@ function DentistLayout() {
         {/* NAVIGATION */}
         <nav className="staff-navigation">
 
-          <NavLink to="/dentist/dashboard" className="staff-nav-link">
+          <NavLink
+            to="/dentist/dashboard"
+            className="staff-nav-link"
+          >
             <i className="fa-solid fa-chart-pie"></i>
             Dashboard
           </NavLink>
 
-          <NavLink to="/dentist/availability" className="staff-nav-link">
+          <NavLink
+            to="/dentist/availability"
+            className="staff-nav-link"
+          >
             <i className="fa-regular fa-clock"></i>
             Set Availability
           </NavLink>
 
-          <NavLink to="/dentist/patients" className="staff-nav-link">
+          <NavLink
+            to="/dentist/patients"
+            className="staff-nav-link"
+          >
             <i className="fa-solid fa-user-group"></i>
             Patients
           </NavLink>
 
-          <NavLink to="/dentist/profile" className="staff-nav-link">
+          {/* NOTIFICATIONS */}
+          <NavLink
+            to="/dentist/notifications"
+            className="staff-nav-link"
+          >
+            <i className="fa-regular fa-bell"></i>
+
+            <span>Notifications</span>
+
+            {unreadCount > 0 && (
+              <span className="dentist-sidebar-notification-badge">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </NavLink>
+
+          <NavLink
+            to="/dentist/profile"
+            className="staff-nav-link"
+          >
             <i className="fa-solid fa-user-gear"></i>
             Profile
           </NavLink>
+
         </nav>
 
         {/* SIDEBAR USER */}
@@ -121,13 +189,12 @@ function DentistLayout() {
           <div className="admin-user">
 
             <div className="admin-user-avatar">
-             {user.profile_photo_url ? (
+              {user.profile_photo_url ? (
                 <img
                   src={getPhotoUrl(user.profile_photo_url)}
-                  alt="Patient Profile"
+                  alt="Dentist Profile"
                   key={user.profile_photo_url}
                 />
-
               ) : (
                 <i className="fa-solid fa-user"></i>
               )}
@@ -135,10 +202,10 @@ function DentistLayout() {
 
             <div className="admin-user-details">
               <strong title={fullName}>
-                {fullName || 'Patient User'}
+                {fullName || 'Dentist User'}
               </strong>
 
-              <span>{user.role || 'Patient'}</span>
+              <span>{user.role || 'Dentist'}</span>
             </div>
 
           </div>
@@ -156,21 +223,34 @@ function DentistLayout() {
       </aside>
 
       {/* MAIN CONTENT */}
-        <main className="admin-main">
+      <main className="admin-main">
 
-          {/* TOPBAR */}
-          <header className="admin-topbar">
+        {/* TOPBAR */}
+        <header className="admin-topbar">
 
-            <div className="admin-topbar-right">
+          <div className="admin-topbar-right">
 
-              <span className="clinic-status">
-                <span></span>
-                Clinic Online
+            <button
+              type="button"
+              className={`staff-topbar-refresh ${refreshing ? 'refreshing' : ''}`}
+              onClick={handleRefresh}
+              disabled={refreshing}
+              title="Refresh current page"
+            >
+              <i className="fa-solid fa-rotate"></i>
+              <span>
+                {refreshing ? 'Refreshing...' : 'Refresh'}
               </span>
+            </button>
 
-            </div>
+            <span className="clinic-status">
+              <span></span>
+              Clinic Online
+            </span>
 
-          </header>
+          </div>
+
+        </header>
 
         <Outlet />
 
