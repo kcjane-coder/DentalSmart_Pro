@@ -6,6 +6,7 @@ import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ForgotPassword from './pages/auth/ForgotPassword.jsx';
 import GoogleCallback from './pages/GoogleCallback';
+import VerifyEmailOtp from './pages/auth/VerifyEmailOtp';
 
 // Patient
 import PatientDashboard from './pages/patient/PatientDashboard';
@@ -56,6 +57,7 @@ function App() {
         <Route path="/Login" element={<Login />} />
         <Route path="/Register" element={<Register />} />
         <Route path="/ForgotPassword" element={<ForgotPassword />} />
+        <Route path="/VerifyEmailOtp"element={<VerifyEmailOtp />}/>
 
         {/* GOOGLE AUTHENTICATION CALLBACK */}
 

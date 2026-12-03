@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 use App\Models\Notification;
 use App\Events\NewNotification;
@@ -43,11 +45,247 @@ class AIAssistantController extends Controller
         ]);
     }
 
+    
     /*
     |--------------------------------------------------------------------------
-    | AI CHAT
+    | REPohive AI CHAT - WITH DATABASE CONTEXT
     |--------------------------------------------------------------------------
+    | General dental questions and real DentalSmart service information.
+    | Appointment booking remains in chat().
     */
+    public function aiChat(Request $request)
+    {
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'max:1000'],
+            'history' => ['nullable', 'array', 'max:12'],
+            'history.*.role' => ['required', 'in:user,assistant'],
+            'history.*.text' => ['required', 'string', 'max:2000'],
+            'service_id' => ['nullable', 'integer'],
+        ]);
+
+        $apiKey = config('services.repohive.key');
+
+        if (!$apiKey) {
+            return response()->json([
+                'reply' => 'The AI service is not configured. Please contact the administrator.',
+            ], 500);
+        }
+
+        try {
+            /*
+            |--------------------------------------------------------------------------
+            | GET REAL ACTIVE SERVICES FROM DATABASE
+            |--------------------------------------------------------------------------
+            */
+
+            $services = DB::table('services')
+                ->where('status', 'active')
+                ->where('duration_minutes', '>', 0)
+                ->orderBy('service_name')
+                ->select(
+                    'service_id',
+                    'service_name',
+                    'description',
+                    'price',
+                    'duration_minutes'
+                )
+                ->get();
+
+            /*
+            |--------------------------------------------------------------------------
+            | GET SELECTED SERVICE, IF PROVIDED
+            |--------------------------------------------------------------------------
+            */
+
+            $selectedService = null;
+
+            if (!empty($validated['service_id'])) {
+                $selectedService = DB::table('services')
+                    ->where('service_id', $validated['service_id'])
+                    ->where('status', 'active')
+                    ->where('duration_minutes', '>', 0)
+                    ->first();
+
+                if (!$selectedService) {
+                    return response()->json([
+                        'reply' => 'Please select an active dental service.',
+                    ], 422);
+                }
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | GET DENTIST NAMES FROM DATABASE
+            |--------------------------------------------------------------------------
+            */
+
+            $dentists = DB::table('dentists')
+                ->join(
+                    'users',
+                    'dentists.user_id',
+                    '=',
+                    'users.id'
+                )
+                ->select(
+                    'dentists.dentist_id',
+                    DB::raw("
+                        TRIM(CONCAT(
+                            COALESCE(users.first_name, ''),
+                            ' ',
+                            COALESCE(users.last_name, '')
+                        )) AS dentist_name
+                    ")
+                )
+                ->orderBy('users.first_name')
+                ->get();
+
+            /*
+            |--------------------------------------------------------------------------
+            | BUILD DATABASE CONTEXT
+            |--------------------------------------------------------------------------
+            */
+
+            $databaseContext = [
+                'clinic_services' => $services,
+                'dentists' => $dentists,
+                'selected_service' => $selectedService,
+            ];
+
+            $databaseContextJson = json_encode(
+                $databaseContext,
+                JSON_UNESCAPED_UNICODE |
+                JSON_UNESCAPED_SLASHES |
+                JSON_PARTIAL_OUTPUT_ON_ERROR
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | SYSTEM PROMPT
+            |--------------------------------------------------------------------------
+            */
+
+            $systemPrompt = <<<'PROMPT'
+You are DentalSmart AI, a helpful dental information and appointment assistance chatbot for DentalSmart.
+
+Answer general dental questions in clear, beginner-friendly language.
+Help users understand dental services and appointment procedures.
+
+DATABASE RULES:
+- Use the provided DentalSmart database context for clinic services, service prices, durations, and dentist names.
+- Do not invent services, prices, durations, or dentist names.
+- If the database context does not contain the information, clearly say that the information is not currently available.
+- Prices are in Philippine pesos (₱).
+- If a service is selected, answer questions about that selected service when relevant.
+- Do not claim an appointment has been booked or confirmed unless the booking system confirms it.
+- Available appointment dates and times must be checked through the appointment scheduling system, not guessed.
+
+DENTAL SAFETY:
+- Provide general dental information only.
+- Do not diagnose dental conditions or replace a licensed dentist.
+- For severe pain, swelling, fever, injury, or other urgent concerns, recommend contacting a dentist promptly.
+- Be polite, professional, and concise.
+PROMPT;
+
+            $systemPrompt .= "\n\nCurrent DentalSmart database information:\n";
+            $systemPrompt .= $databaseContextJson ?: '{}';
+
+            /*
+            |--------------------------------------------------------------------------
+            | BUILD CHAT HISTORY
+            |--------------------------------------------------------------------------
+            */
+
+            $messages = [
+                [
+                    'role' => 'system',
+                    'content' => $systemPrompt,
+                ],
+            ];
+
+            foreach ($validated['history'] ?? [] as $item) {
+                $messages[] = [
+                    'role' => $item['role'],
+                    'content' => $item['text'],
+                ];
+            }
+
+            $messages[] = [
+                'role' => 'user',
+                'content' => $validated['message'],
+            ];
+
+            /*
+            |--------------------------------------------------------------------------
+            | SEND REQUEST TO REPohive
+            |--------------------------------------------------------------------------
+            */
+
+            $response = Http::withToken($apiKey)
+                ->acceptJson()
+                ->asJson()
+                ->timeout(45)
+                ->post('https://apicloud.repohive.com/api/ai/chat', [
+                    'system_prompt' => $systemPrompt,
+                    'message' => $validated['message'],
+                    'messages' => $messages,
+                    'model' => config(
+                        'services.repohive.model',
+                        'gpt-4o-mini'
+                    ),
+                    'temperature' => 0.3,
+                    'max_tokens' => 1024,
+                ]);
+
+            if (!$response->successful()) {
+                Log::error('Repohive AI Gateway Error', [
+                    'status' => $response->status(),
+                    'response' => $response->json(),
+                ]);
+
+                return response()->json([
+                    'reply' => 'The AI service is currently unavailable. Please try again.',
+                ], 502);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | READ AI RESPONSE
+            |--------------------------------------------------------------------------
+            */
+
+            $data = $response->json();
+
+            $reply =
+                $data['message'] ??
+                $data['reply'] ??
+                $data['response'] ??
+                data_get($data, 'choices.0.message.content');
+
+            if (!is_string($reply) || trim($reply) === '') {
+                Log::warning('Repohive AI returned an empty reply', [
+                    'response' => $data,
+                ]);
+
+                return response()->json([
+                    'reply' => 'The AI returned an empty response. Please try again.',
+                ], 502);
+            }
+
+            return response()->json([
+                'reply' => trim($reply),
+            ]);
+
+        } catch (\Throwable $e) {
+            Log::error('DentalSmart Repohive AI Chat Error', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'reply' => 'Unable to connect to the AI service. Please try again.',
+            ], 502);
+        }
+    }
+
 
     public function chat(Request $request)
     {

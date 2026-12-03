@@ -51,7 +51,7 @@ function Register() {
     setSuccessMessage('');
 
     const errors = {};
-    const loginValue = formData.email_or_phone.trim();
+    const email = formData.email_or_phone.trim().toLowerCase();
 
     // FIRST NAME
     if (!formData.first_name.trim()) {
@@ -63,18 +63,14 @@ function Register() {
       errors.last_name = 'Last Name is required.';
     }
 
-    // EMAIL OR PHONE NUMBER
-    if (!loginValue) {
+    // EMAIL REQUIRED FOR OTP
+    if (!email) {
+      errors.email_or_phone = 'Email address is required.';
+    } else if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
       errors.email_or_phone =
-        'Email address or phone number is required.';
-    } else if (/^\d+$/.test(loginValue)) {
-      if (!/^09\d{9}$/.test(loginValue)) {
-        errors.email_or_phone =
-          'Enter a valid 11-digit phone number starting with 09.';
-      }
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginValue)) {
-      errors.email_or_phone =
-        'Enter a valid email address or phone number.';
+        'Enter a valid email address. Email is required for OTP verification.';
     }
 
     // GENDER
@@ -88,6 +84,7 @@ function Register() {
     } else {
       const selectedDate = new Date(`${formData.DOB}T00:00:00`);
       const today = new Date();
+
       today.setHours(0, 0, 0, 0);
 
       if (selectedDate >= today) {
@@ -104,14 +101,15 @@ function Register() {
 
     // CONFIRM PASSWORD
     if (!formData.password_confirmation) {
-      errors.password_confirmation = 'Please confirm your password.';
+      errors.password_confirmation =
+        'Please confirm your password.';
     } else if (
       formData.password !== formData.password_confirmation
     ) {
       errors.password_confirmation = 'Passwords do not match.';
     }
 
-    // DISPLAY ALL VALIDATION ERRORS
+    // DISPLAY VALIDATION ERRORS
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -121,30 +119,33 @@ function Register() {
 
     try {
       const API_URL =
-        import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+        import.meta.env.VITE_API_URL ||
+        'http://127.0.0.1:8000';
 
-      // AUTOMATICALLY IDENTIFY EMAIL OR PHONE
-      const isEmail = loginValue.includes('@');
-
+      // EMAIL-ONLY REGISTRATION FOR OTP
       const payload = {
         first_name: formData.first_name.trim(),
         last_name: formData.last_name.trim(),
-        email: isEmail ? loginValue : null,
-        phone_number: isEmail ? null : loginValue,
+        email: email,
+        phone_number: null,
         gender: formData.gender,
         date_of_birth: formData.DOB,
         password: formData.password,
-        password_confirmation: formData.password_confirmation,
+        password_confirmation:
+          formData.password_confirmation,
       };
 
-      const response = await fetch(`${API_URL}/api/register`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetch(
+        `${API_URL}/api/register`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
+        }
+      );
 
       const data = await response.json();
 
@@ -159,53 +160,65 @@ function Register() {
             gender: 'gender',
             date_of_birth: 'DOB',
             password: 'password',
-            password_confirmation: 'password_confirmation',
+            password_confirmation:
+              'password_confirmation',
           };
 
           const mappedErrors = {};
 
-          Object.entries(data.errors).forEach(([field, messages]) => {
-            const mappedField = backendFieldMap[field];
+          Object.entries(data.errors).forEach(
+            ([field, messages]) => {
+              const mappedField =
+                backendFieldMap[field];
 
-            const message = Array.isArray(messages)
-              ? messages[0]
-              : messages;
+              const message = Array.isArray(messages)
+                ? messages[0]
+                : messages;
 
-            if (mappedField) {
-              mappedErrors[mappedField] = message;
-            } else {
-              setGeneralError(message);
+              if (mappedField) {
+                mappedErrors[mappedField] = message;
+              } else {
+                setGeneralError(message);
+              }
             }
-          });
+          );
 
           if (Object.keys(mappedErrors).length > 0) {
             setFieldErrors(mappedErrors);
           } else {
-            setGeneralError(data.message || 'Registration failed.');
+            setGeneralError(
+              data.message || 'Registration failed.'
+            );
           }
         } else {
-          setGeneralError(data.message || 'Registration failed.');
+          setGeneralError(
+            data.message || 'Registration failed.'
+          );
         }
 
         return;
       }
 
-      // CHECK SERVER RESPONSE
-      if (!data.token || !data.user) {
-        setGeneralError('Invalid server response. Please try again.');
+      // REGISTRATION SUCCESSFUL
+      // Backend sends email, not token or user.
+      if (!data.email) {
+        setGeneralError(
+          'Registration succeeded, but the email address was not returned by the server.'
+        );
         return;
       }
 
-      // SAVE SESSION
-      sessionStorage.setItem('auth_token', data.token);
-      sessionStorage.setItem('user', JSON.stringify(data.user));
+      setSuccessMessage(
+        'Account created! Redirecting to email verification...'
+      );
 
-      // REDIRECT
-      if (data.user.role === 'patient') {
-        navigate('/patient/dashboard', { replace: true });
-      } else {
-        navigate('/Login', { replace: true });
-      }
+      // GO TO OTP INPUT PAGE
+      navigate('/VerifyEmailOtp', {
+        replace: true,
+        state: {
+          email: data.email,
+        },
+      });
 
     } catch (error) {
       console.error('Registration error:', error);
@@ -234,7 +247,9 @@ function Register() {
           />
         </div>
 
-        <h1 className="auth-title">Create Account</h1>
+        <h1 className="auth-title">
+          Create Account
+        </h1>
 
         <p className="auth-subtitle">
           Register for your DentalSmart account
@@ -242,7 +257,9 @@ function Register() {
 
         {generalError && (
           <p className="error-message" role="alert">
-            <span className="error-icon" aria-hidden="true">ⓘ</span>
+            <span className="error-icon" aria-hidden="true">
+              ⓘ
+            </span>
             {generalError}
           </p>
         )}
@@ -257,8 +274,12 @@ function Register() {
 
           {/* FIRST NAME */}
           <div className="form-group">
-            <label className="form-label" htmlFor="register-first-name">
-              First Name <span className="required-asterisk">*</span>
+            <label
+              className="form-label"
+              htmlFor="register-first-name"
+            >
+              First Name{' '}
+              <span className="required-asterisk">*</span>
             </label>
 
             <input
@@ -282,8 +303,12 @@ function Register() {
 
           {/* LAST NAME */}
           <div className="form-group">
-            <label className="form-label" htmlFor="register-last-name">
-              Last Name <span className="required-asterisk">*</span>
+            <label
+              className="form-label"
+              htmlFor="register-last-name"
+            >
+              Last Name{' '}
+              <span className="required-asterisk">*</span>
             </label>
 
             <input
@@ -305,22 +330,25 @@ function Register() {
             )}
           </div>
 
-          {/* EMAIL OR PHONE NUMBER */}
+          {/* EMAIL ADDRESS */}
           <div className="form-group">
-            <label className="form-label" htmlFor="register-email-phone">
-              Email Address or Phone Number
+            <label
+              className="form-label"
+              htmlFor="register-email-phone"
+            >
+              Email Address{' '}
               <span className="required-asterisk">*</span>
             </label>
 
             <input
               className={getInputClass('email_or_phone')}
-              type="text"
+              type="email"
               id="register-email-phone"
               name="email_or_phone"
-              placeholder="Enter email or phone number"
+              placeholder="Enter your email address"
               value={formData.email_or_phone}
               onChange={handleChange}
-              autoComplete="username"
+              autoComplete="email"
             />
 
             {fieldErrors.email_or_phone && (
@@ -333,8 +361,12 @@ function Register() {
 
           {/* GENDER */}
           <div className="form-group">
-            <label className="form-label" htmlFor="register-gender">
-              Gender <span className="required-asterisk">*</span>
+            <label
+              className="form-label"
+              htmlFor="register-gender"
+            >
+              Gender{' '}
+              <span className="required-asterisk">*</span>
             </label>
 
             <select
@@ -347,7 +379,9 @@ function Register() {
               <option value="">Select Gender</option>
               <option value="Male">Male</option>
               <option value="Female">Female</option>
-              <option value="Prefer not to say">Prefer not to say</option>
+              <option value="Prefer not to say">
+                Prefer not to say
+              </option>
             </select>
 
             {fieldErrors.gender && (
@@ -360,8 +394,12 @@ function Register() {
 
           {/* DATE OF BIRTH */}
           <div className="form-group">
-            <label className="form-label" htmlFor="register-dob">
-              Date of Birth <span className="required-asterisk">*</span>
+            <label
+              className="form-label"
+              htmlFor="register-dob"
+            >
+              Date of Birth{' '}
+              <span className="required-asterisk">*</span>
             </label>
 
             <input
@@ -383,8 +421,12 @@ function Register() {
 
           {/* PASSWORD */}
           <div className="form-group">
-            <label className="form-label" htmlFor="register-password">
-              Password <span className="required-asterisk">*</span>
+            <label
+              className="form-label"
+              htmlFor="register-password"
+            >
+              Password{' '}
+              <span className="required-asterisk">*</span>
             </label>
 
             <div className="password-wrapper">
@@ -403,8 +445,12 @@ function Register() {
               <button
                 className="toggle-password"
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() =>
+                  setShowPassword(!showPassword)
+                }
+                aria-label={
+                  showPassword ? 'Hide password' : 'Show password'
+                }
               >
                 {showPassword ? 'Hide' : 'Show'}
               </button>
@@ -424,13 +470,18 @@ function Register() {
               className="form-label"
               htmlFor="register-password-confirmation"
             >
-              Confirm Password <span className="required-asterisk">*</span>
+              Confirm Password{' '}
+              <span className="required-asterisk">*</span>
             </label>
 
             <div className="password-wrapper">
               <input
-                className={getInputClass('password_confirmation')}
-                type={showConfirmPassword ? 'text' : 'password'}
+                className={getInputClass(
+                  'password_confirmation'
+                )}
+                type={
+                  showConfirmPassword ? 'text' : 'password'
+                }
                 id="register-password-confirmation"
                 name="password_confirmation"
                 placeholder="Confirm your password"
@@ -444,10 +495,14 @@ function Register() {
                 className="toggle-password"
                 type="button"
                 onClick={() =>
-                  setShowConfirmPassword(!showConfirmPassword)
+                  setShowConfirmPassword(
+                    !showConfirmPassword
+                  )
                 }
                 aria-label={
-                  showConfirmPassword ? 'Hide password' : 'Show password'
+                  showConfirmPassword
+                    ? 'Hide password'
+                    : 'Show password'
                 }
               >
                 {showConfirmPassword ? 'Hide' : 'Show'}
@@ -462,18 +517,22 @@ function Register() {
             )}
           </div>
 
+          {/* REGISTER BUTTON */}
           <button
             className="auth-button"
             type="submit"
             disabled={loading}
           >
-            {loading ? 'Creating Account...' : 'Create Account'}
+            {loading
+              ? 'Creating Account...'
+              : 'Create Account'}
           </button>
 
         </form>
 
         <p className="auth-footer">
-          Already have an account? <Link to="/Login">Login</Link>
+          Already have an account?{' '}
+          <Link to="/Login">Login</Link>
         </p>
 
       </section>

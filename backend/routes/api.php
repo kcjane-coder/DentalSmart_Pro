@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\LoginController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\Api\VerifyEmailOtpController;
 
 // Forgot Password
 use App\Http\Controllers\Api\ForgotPasswordController;
@@ -59,16 +60,21 @@ Route::post('/google/exchange', [
     'exchange'
 ]);
 
-// REGISTRATION WITH EMAIL OTP
-Route::post('/register/send-otp', [
-    RegisterController::class,
-    'sendOtp'
-]);
+
+
+Route::post(
+    '/verify-email-otp',
+    [VerifyEmailOtpController::class, 'verify']
+)->middleware('throttle:10,1');
 
 Route::post('/register/verify-otp', [
     RegisterController::class,
     'verifyOtp'
 ]);
+
+
+
+Route::post('/ai-chat', [AIAssistantController::class, 'aiChat']);
 
 // LOGIN
 Route::post('/login', [

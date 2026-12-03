@@ -8,7 +8,7 @@ function AIAssistance({ isPopup = false }) {
   const [messages, setMessages] = useState([
     {
       sender: "ai",
-      text: "Hello! Welcome to DentalSmart! 🦷 I'm your AI Appointment Assistant. Please choose a dental service first so I can find the correct appointment duration and available dentist schedules.",
+      text: "Hello! Welcome to DentalSmart 🦷 I can answer general dental questions and help you book an appointment. Choose a dental service whenever you're ready to check available schedules.",
       showServices: true
     }
   ]);
@@ -26,21 +26,12 @@ function AIAssistance({ isPopup = false }) {
 
   const messagesEndRef = useRef(null);
 
-  // ========================================
   // TOKEN
-  // ========================================
+  const getToken = () =>
+    sessionStorage.getItem("auth_token") ||
+    sessionStorage.getItem("token");
 
-  const getToken = () => {
-    return (
-      sessionStorage.getItem("auth_token") ||
-      sessionStorage.getItem("token")
-    );
-  };
-
-  // ========================================
-  // FETCH ACTIVE SERVICES
-  // ========================================
-
+  // LOAD SERVICES
   useEffect(() => {
     const fetchServices = async () => {
       try {
@@ -60,23 +51,17 @@ function AIAssistance({ isPopup = false }) {
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(
-            data.message || "Unable to load available services."
-          );
+          throw new Error(data.message || "Unable to load services.");
         }
 
-        const serviceList = Array.isArray(data)
+        const list = Array.isArray(data)
           ? data
           : data.services || [];
 
-        setServices(serviceList);
+        setServices(list);
 
-        if (serviceList.length === 0) {
-          setServiceError(
-            "There are currently no available dental services."
-          );
-        } else {
-          setServiceError("");
+        if (!list.length) {
+          setServiceError("There are currently no available dental services.");
         }
       } catch (error) {
         setServiceError(error.message);
@@ -88,20 +73,14 @@ function AIAssistance({ isPopup = false }) {
     fetchServices();
   }, []);
 
-  // ========================================
   // AUTO SCROLL
-  // ========================================
-
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
       behavior: "smooth"
     });
   }, [messages, loading, servicesLoading]);
 
-  // ========================================
   // FORMAT PRICE
-  // ========================================
-
   const formatPrice = (price) => {
     if (
       price === null ||
@@ -120,19 +99,12 @@ function AIAssistance({ isPopup = false }) {
     });
   };
 
-  // ========================================
-  // SELECTED SERVICE
-  // ========================================
-
   const selectedService = services.find(
     (service) =>
       String(service.service_id) === String(selectedServiceId)
   );
 
-  // ========================================
   // ADD AI MESSAGE
-  // ========================================
-
   const addAIMessage = (content) => {
     setMessages((prev) => [
       ...prev,
@@ -143,10 +115,7 @@ function AIAssistance({ isPopup = false }) {
     ]);
   };
 
-  // ========================================
   // SELECT SERVICE
-  // ========================================
-
   const selectService = (service) => {
     if (loading || bookingSubmitting) return;
 
@@ -161,54 +130,43 @@ function AIAssistance({ isPopup = false }) {
       },
       {
         sender: "ai",
-        text: `Great choice! 🦷 You selected ${service.service_name}. The estimated appointment duration is ${service.duration_minutes} minutes. The regular price is ${formatPrice(service.price)}. I will now use this service when checking available dentist schedules and appointment times.`,
+        text: `You selected ${service.service_name}. The estimated appointment duration is ${service.duration_minutes} minutes and the regular price is ${formatPrice(service.price)}. You can ask me a dental question or request an appointment.`,
         showServices: false,
         selectedService: service
       }
     ]);
   };
 
-  // ========================================
   // SHOW SERVICES
-  // ========================================
-
   const showServices = () => {
     if (loading || servicesLoading || bookingSubmitting) return;
 
     addAIMessage({
-      text: "Please choose a dental service. I will use its appointment duration when checking available slots.",
+      text: "Please choose a dental service.",
       showServices: true
     });
   };
 
-  // ========================================
-  // SEND MESSAGE TO AI
-  // ========================================
-
-  const sendMessage = async (e, quickMessage = null) => {
+  // SEND MESSAGE
+  // forceBooking allows the confirmation request to proceed
+  // while bookingSubmitting is true.
+  const sendMessage = async (
+    e,
+    quickMessage = null,
+    forceBooking = false
+  ) => {
     if (e) e.preventDefault();
 
     const userMessage = String(
       quickMessage ?? message
     ).trim();
 
-    if (!userMessage || loading || bookingSubmitting) return;
+    if (!userMessage || loading) return;
+    if (bookingSubmitting && !forceBooking) return;
 
     if (userMessage.toLowerCase() === "show services") {
       setMessage("");
       showServices();
-      return;
-    }
-
-    // Require service before any schedule request.
-    if (!selectedServiceId || !selectedService) {
-      setMessage("");
-
-      addAIMessage({
-        text: "Please choose a dental service first so I can calculate the correct appointment duration.",
-        showServices: true
-      });
-
       return;
     }
 
@@ -218,6 +176,27 @@ function AIAssistance({ isPopup = false }) {
       addAIMessage({
         text: "Your session has expired. Please log in again."
       });
+      return;
+    }
+
+    // Booking-related requests go to the booking assistant.
+    // General dental questions go to Repohive AI.
+    const bookingIntent =
+      /\b(book|booking|appointment|appointments|schedule|schedules|reserve|reservation|available date|available dates|available time|available times|available slot|available slots|show schedule|view times|confirm booking|confirm appointment)\b/i.test(
+        userMessage
+      );
+
+    if (
+      bookingIntent &&
+      (!selectedServiceId || !selectedService)
+    ) {
+      setMessage("");
+
+      addAIMessage({
+        text: "Please choose a dental service first so I can check the correct appointment duration and available schedules.",
+        showServices: true
+      });
+
       return;
     }
 
@@ -233,13 +212,41 @@ function AIAssistance({ isPopup = false }) {
     setLoading(true);
 
     try {
-      // Always send the selected service ID.
-      const requestBody = {
-        message: userMessage,
-        service_id: Number(selectedServiceId)
-      };
+      let endpoint;
+      let requestBody;
 
-      const response = await fetch(`${API}/ai-book-assistant`, {
+      if (bookingIntent) {
+        endpoint = `${API}/ai-book-assistant`;
+
+        requestBody = {
+          message: userMessage,
+          service_id: Number(selectedServiceId)
+        };
+      } else {
+        endpoint = `${API}/ai-chat`;
+
+        requestBody = {
+          message: userMessage,
+          service_id: selectedServiceId
+            ? Number(selectedServiceId)
+            : null,
+          history: messages
+  .filter(
+    (msg) =>
+      msg.sender === "user" ||
+      msg.sender === "ai"
+  )
+  .slice(-12)
+  .map((msg) => ({
+    role: msg.sender === "user"
+      ? "user"
+      : "assistant",
+    text: msg.text || ""
+  }))
+        };
+      }
+
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -259,6 +266,20 @@ function AIAssistance({ isPopup = false }) {
         );
       }
 
+      // GENERAL AI RESPONSE
+      if (!bookingIntent) {
+        addAIMessage({
+          text:
+            data.reply ||
+            data.message ||
+            data.response ||
+            "The AI did not return a response."
+        });
+
+        return;
+      }
+
+      // BOOKING RESPONSE
       setMessages((prev) => [
         ...prev,
         {
@@ -275,11 +296,8 @@ function AIAssistance({ isPopup = false }) {
             (data.slot ? [data.slot] : []),
 
           appointment: data.appointment || null,
-
-          // Do not reset the selected service.
           showServices: false,
-
-          selectedService: selectedService
+          selectedService
         }
       ]);
     } catch (error) {
@@ -293,23 +311,14 @@ function AIAssistance({ isPopup = false }) {
     }
   };
 
-  // ========================================
   // SELECT AVAILABLE DATE
-  // ========================================
-
   const selectDate = (date) => {
     if (loading || bookingSubmitting || !selectedServiceId) return;
 
-    sendMessage(
-      null,
-      `Show schedules for ${date}`
-    );
+    sendMessage(null, `Show schedules for ${date}`);
   };
 
-  // ========================================
   // OPEN BOOKING CONFIRMATION
-  // ========================================
-
   const openBookingConfirmation = (slot) => {
     if (!selectedServiceId || !selectedService) {
       addAIMessage({
@@ -323,23 +332,17 @@ function AIAssistance({ isPopup = false }) {
       dentist_name: slot.dentist_name,
       date: slot.date,
       time: slot.time,
-
       discount_percentage: Number(
         slot.discount_percentage || 0
       ),
-
       original_price: slot.original_price,
       discount_amount: slot.discount_amount,
       final_price: slot.final_price,
-
       message: `Book ${slot.dentist_name} on ${slot.date} at ${slot.time}`
     });
   };
 
-  // ========================================
-  // EDIT SERVICE IN BOOKING CONFIRMATION
-  // ========================================
-
+  // CHANGE SERVICE IN BOOKING MODAL
   const handleBookingServiceChange = (serviceId) => {
     if (bookingSubmitting || !pendingBooking) return;
 
@@ -351,7 +354,6 @@ function AIAssistance({ isPopup = false }) {
     if (!newService) return;
 
     const originalPrice = Number(newService.price || 0);
-
     const discountPercentage = Number(
       pendingBooking.discount_percentage || 0
     );
@@ -378,10 +380,7 @@ function AIAssistance({ isPopup = false }) {
     }));
   };
 
-  // ========================================
   // CONFIRM BOOKING
-  // ========================================
-
   const confirmBooking = async () => {
     if (
       !pendingBooking ||
@@ -398,75 +397,31 @@ function AIAssistance({ isPopup = false }) {
     setPendingBooking(null);
 
     try {
-      await sendMessage(null, bookingMessage);
+      await sendMessage(null, bookingMessage, true);
     } finally {
       setBookingSubmitting(false);
     }
   };
 
-  // ========================================
   // QUICK QUESTIONS
-  // ========================================
-
   const quickQuestions = [
     "Show Schedule Today",
     "Show Schedule",
     "Show Services"
   ];
 
-  // ========================================
   // DISCOUNT HELPERS
-  // ========================================
+  const hasDiscount = (item) =>
+    Number(item?.discount_percentage || 0) > 0;
 
-  const hasDiscount = (item) => {
-    return Number(item?.discount_percentage || 0) > 0;
-  };
+  const hasPriceDetails = (item) =>
+    item?.original_price != null &&
+    item?.discount_amount != null &&
+    item?.final_price != null;
 
-  const hasPriceDetails = (item) => {
-    return (
-      item?.original_price !== null &&
-      item?.original_price !== undefined &&
-      item?.discount_amount !== null &&
-      item?.discount_amount !== undefined &&
-      item?.final_price !== null &&
-      item?.final_price !== undefined
-    );
-  };
-
-  // ========================================
   // RENDER DISCOUNT
-  // ========================================
-
   const renderDiscount = (item) => {
     if (!hasDiscount(item)) return null;
-
-    if (!hasPriceDetails(item)) {
-      return (
-        <div
-          style={{
-            marginTop: "10px",
-            padding: "12px",
-            background: "#f0fdf4",
-            border: "1px solid #bbf7d0",
-            borderRadius: "8px"
-          }}
-        >
-          <strong style={{ color: "#15803d" }}>
-            🎉 Clinic Promotion: {Number(item.discount_percentage)}% OFF
-          </strong>
-
-          <p
-            style={{
-              margin: "6px 0 0",
-              fontSize: "12px",
-              color: "#166534"
-            }}
-          >
-            Choose a dental service to see your discounted price.
-          </p>
-        </div>
-      );
-    }
 
     return (
       <div
@@ -482,37 +437,39 @@ function AIAssistance({ isPopup = false }) {
           🎉 Clinic Promotion: {Number(item.discount_percentage)}% OFF
         </strong>
 
-        <div style={{ marginTop: "8px", fontSize: "13px" }}>
-          <p style={{ margin: "4px 0" }}>
-            Original Price:{" "}
-            <span style={{ textDecoration: "line-through" }}>
-              {formatPrice(item.original_price)}
-            </span>
-          </p>
+        {hasPriceDetails(item) ? (
+          <div style={{ marginTop: "8px", fontSize: "13px" }}>
+            <p style={{ margin: "4px 0" }}>
+              Original Price:{" "}
+              <span style={{ textDecoration: "line-through" }}>
+                {formatPrice(item.original_price)}
+              </span>
+            </p>
 
-          <p style={{ margin: "4px 0", color: "#15803d" }}>
-            Discount: -{formatPrice(item.discount_amount)}
-          </p>
+            <p style={{ margin: "4px 0", color: "#15803d" }}>
+              Discount: -{formatPrice(item.discount_amount)}
+            </p>
 
-          <p
-            style={{
-              margin: "7px 0 0",
-              fontWeight: 700,
-              color: "#15803d",
-              fontSize: "15px"
-            }}
-          >
-            Final Price: {formatPrice(item.final_price)}
+            <p
+              style={{
+                margin: "7px 0 0",
+                fontWeight: 700,
+                color: "#15803d"
+              }}
+            >
+              Final Price: {formatPrice(item.final_price)}
+            </p>
+          </div>
+        ) : (
+          <p style={{ margin: "6px 0 0", fontSize: "12px" }}>
+            Choose a dental service to see your discounted price.
           </p>
-        </div>
+        )}
       </div>
     );
   };
 
-  // ========================================
   // RENDER REGULAR PRICE
-  // ========================================
-
   const renderRegularPrice = (item) => {
     if (!item || item.final_price == null) return null;
 
@@ -542,8 +499,7 @@ function AIAssistance({ isPopup = false }) {
           style={{
             margin: "4px 0 0",
             fontWeight: 700,
-            color: "#2563eb",
-            fontSize: "15px"
+            color: "#2563eb"
           }}
         >
           {formatPrice(item.final_price)}
@@ -552,10 +508,7 @@ function AIAssistance({ isPopup = false }) {
     );
   };
 
-  // ========================================
   // RENDER SERVICE CARD
-  // ========================================
-
   const renderServiceCard = (service) => {
     const isSelected =
       String(selectedServiceId) === String(service.service_id);
@@ -575,9 +528,7 @@ function AIAssistance({ isPopup = false }) {
           alignItems: "flex-start"
         }}
       >
-        <div className="dental-ai-schedule-icon">
-          🦷
-        </div>
+        <div className="dental-ai-schedule-icon">🦷</div>
 
         <div className="dental-ai-schedule-info">
           <strong>{service.service_name}</strong>
@@ -590,22 +541,12 @@ function AIAssistance({ isPopup = false }) {
             ⏱ Duration: {service.duration_minutes} minutes
           </span>
 
-          <span
-            style={{
-              color: "#2563eb",
-              fontWeight: 600
-            }}
-          >
+          <span style={{ color: "#2563eb", fontWeight: 600 }}>
             💰 Regular Price: {formatPrice(service.price)}
           </span>
 
           {isSelected && (
-            <span
-              style={{
-                color: "#2563eb",
-                fontWeight: 600
-              }}
-            >
+            <span style={{ color: "#2563eb", fontWeight: 600 }}>
               ✓ Selected
             </span>
           )}
@@ -623,55 +564,35 @@ function AIAssistance({ isPopup = false }) {
     );
   };
 
-  // ========================================
-  // RENDER AVAILABLE DATE CARD
-  // ========================================
+  // RENDER AVAILABLE DATE
+  const renderDateCard = (dateItem, index) => (
+    <div
+      className="dental-ai-schedule-item"
+      key={`${dateItem.date}-${index}`}
+      style={{ alignItems: "center", flexWrap: "wrap" }}
+    >
+      <div className="dental-ai-schedule-icon">📅</div>
 
-  const renderDateCard = (dateItem, index) => {
-    return (
-      <div
-        className="dental-ai-schedule-item"
-        key={`${dateItem.date}-${index}`}
-        style={{
-          alignItems: "center",
-          flexWrap: "wrap"
-        }}
-      >
-        <div
-          className="dental-ai-schedule-icon"
-          style={{ fontSize: "22px" }}
-        >
-          📅
-        </div>
+      <div className="dental-ai-schedule-info">
+        <strong>{dateItem.day}</strong>
+        <span>{dateItem.formatted_date || dateItem.date}</span>
 
-        <div className="dental-ai-schedule-info">
-          <strong>{dateItem.day}</strong>
-
-          <span>
-            {dateItem.formatted_date || dateItem.date}
-          </span>
-
-          <span className="dental-ai-available-label">
-            <i></i>
-            {dateItem.available_count} available time(s)
-          </span>
-        </div>
-
-        <button
-          type="button"
-          className="dental-ai-book-slot-button"
-          disabled={loading || bookingSubmitting}
-          onClick={() => selectDate(dateItem.date)}
-        >
-          Select Date
-        </button>
+        <span className="dental-ai-available-label">
+          <i></i>
+          {dateItem.available_count} available time(s)
+        </span>
       </div>
-    );
-  };
 
-  // ========================================
-  // RENDER CHAT
-  // ========================================
+      <button
+        type="button"
+        className="dental-ai-book-slot-button"
+        disabled={loading || bookingSubmitting}
+        onClick={() => selectDate(dateItem.date)}
+      >
+        Select Date
+      </button>
+    </div>
+  );
 
   return (
     <div className={`dental-ai-page ${isPopup ? "dental-ai-popup-page" : ""}`}>
@@ -680,9 +601,7 @@ function AIAssistance({ isPopup = false }) {
         {/* CHAT HEADER */}
         <div className="dental-ai-chat-header">
           <div className="dental-ai-profile">
-            <div className="dental-ai-profile-icon">
-              🦷
-            </div>
+            <div className="dental-ai-profile-icon">🦷</div>
 
             <div>
               <h3>DentalSmart Assistant</h3>
@@ -692,14 +611,11 @@ function AIAssistance({ isPopup = false }) {
             </div>
           </div>
 
-          <div className="dental-ai-chat-tag">
-            AI SUPPORT
-          </div>
+          <div className="dental-ai-chat-tag">AI SUPPORT</div>
         </div>
 
         {/* CHAT BODY */}
         <div className="dental-ai-chat-body">
-
           <div className="dental-ai-date-divider">
             <span>START YOUR CONVERSATION</span>
           </div>
@@ -710,9 +626,7 @@ function AIAssistance({ isPopup = false }) {
               className={`dental-ai-message-row ${msg.sender}`}
             >
               {msg.sender === "ai" && (
-                <div className="dental-ai-message-avatar">
-                  🦷
-                </div>
+                <div className="dental-ai-message-avatar">🦷</div>
               )}
 
               <div className="dental-ai-message-content">
@@ -720,25 +634,20 @@ function AIAssistance({ isPopup = false }) {
                   {msg.sender === "ai" ? "DentalSmart AI" : "You"}
                 </span>
 
-                {/* PATIENT MESSAGE */}
                 {msg.sender === "user" && (
                   <div className="dental-ai-bubble user">
                     {msg.text}
                   </div>
                 )}
 
-                {/* AI REPLY */}
                 {msg.sender === "ai" && (
                   <div className="dental-ai-reply-card">
-
                     <div className="dental-ai-reply-card-header">
-                      <div className="dental-ai-reply-icon">
-                        ✦
-                      </div>
+                      <div className="dental-ai-reply-icon">✦</div>
 
                       <div>
                         <strong>DentalSmart Assistant</strong>
-                        <span>Appointment Assistance</span>
+                        <span>Dental Information & Appointment Assistance</span>
                       </div>
                     </div>
 
@@ -756,9 +665,7 @@ function AIAssistance({ isPopup = false }) {
                       >
                         <div className="dental-ai-schedule-heading">
                           <strong>Choose an Available Date</strong>
-                          <span>
-                            {msg.availableDates.length} date(s)
-                          </span>
+                          <span>{msg.availableDates.length} date(s)</span>
                         </div>
 
                         {msg.availableDates.map(renderDateCard)}
@@ -794,7 +701,7 @@ function AIAssistance({ isPopup = false }) {
                       </div>
                     )}
 
-                    {/* SELECTED SERVICE INFORMATION */}
+                    {/* SELECTED SERVICE */}
                     {msg.selectedService && (
                       <div
                         style={{
@@ -832,8 +739,7 @@ function AIAssistance({ isPopup = false }) {
                             borderRadius: "8px",
                             background: "#2563eb",
                             color: "#ffffff",
-                            fontWeight: 600,
-                            cursor: "pointer"
+                            fontWeight: 600
                           }}
                         >
                           Book This Service
@@ -866,9 +772,7 @@ function AIAssistance({ isPopup = false }) {
                                 flexWrap: "wrap"
                               }}
                             >
-                              <div className="dental-ai-schedule-icon">
-                                🦷
-                              </div>
+                              <div className="dental-ai-schedule-icon">🦷</div>
 
                               <div className="dental-ai-schedule-info">
                                 <strong>
@@ -939,9 +843,7 @@ function AIAssistance({ isPopup = false }) {
                         </p>
 
                         {msg.appointment.service_name && (
-                          <p>
-                            Service: {msg.appointment.service_name}
-                          </p>
+                          <p>Service: {msg.appointment.service_name}</p>
                         )}
 
                         <p>
@@ -971,7 +873,6 @@ function AIAssistance({ isPopup = false }) {
                         </button>
                       </div>
                     )}
-
                   </div>
                 )}
               </div>
@@ -981,20 +882,16 @@ function AIAssistance({ isPopup = false }) {
           {/* TYPING INDICATOR */}
           {loading && (
             <div className="dental-ai-message-row ai">
-              <div className="dental-ai-message-avatar">
-                🦷
-              </div>
+              <div className="dental-ai-message-avatar">🦷</div>
 
               <div className="dental-ai-message-content">
-                <span className="dental-ai-sender">
-                  DentalSmart AI
-                </span>
+                <span className="dental-ai-sender">DentalSmart AI</span>
 
                 <div className="dental-ai-reply-card dental-ai-typing-card">
                   <span className="dental-ai-typing-dot"></span>
                   <span className="dental-ai-typing-dot"></span>
                   <span className="dental-ai-typing-dot"></span>
-                  <span>Checking dentist schedules and promotions...</span>
+                  <span>DentalSmart is processing your message...</span>
                 </div>
               </div>
             </div>
@@ -1037,12 +934,12 @@ function AIAssistance({ isPopup = false }) {
               type="text"
               placeholder={
                 selectedServiceId
-                  ? "Type your message here..."
-                  : "Choose a dental service first..."
+                  ? "Ask a dental question or request an appointment..."
+                  : "Ask a dental question..."
               }
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              disabled={loading || servicesLoading || !selectedServiceId}
+              disabled={loading || servicesLoading}
             />
 
             <button
@@ -1050,8 +947,7 @@ function AIAssistance({ isPopup = false }) {
               disabled={
                 loading ||
                 bookingSubmitting ||
-                !message.trim() ||
-                !selectedServiceId
+                !message.trim()
               }
               className="dental-ai-send-button"
             >
@@ -1063,10 +959,9 @@ function AIAssistance({ isPopup = false }) {
             DentalSmart AI Assistant ·{" "}
             {selectedService
               ? `${selectedService.service_name} · ${selectedService.duration_minutes} minutes · ${formatPrice(selectedService.price)}`
-              : "Select a dental service to continue"}
+              : "Ask a dental question or select a service to book"}
           </p>
         </form>
-
       </div>
 
       {/* BOOKING CONFIRMATION MODAL */}
@@ -1158,30 +1053,11 @@ function AIAssistance({ isPopup = false }) {
                 </p>
               </div>
 
-              {/* EDITABLE SERVICE */}
+              {/* EDIT SERVICE */}
               <div style={{ marginBottom: "13px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "7px"
-                  }}
-                >
-                  <span style={{ color: "#64748b", fontSize: "12px" }}>
-                    Dental Service
-                  </span>
-
-                  <span
-                    style={{
-                      color: "#2563eb",
-                      fontSize: "12px",
-                      fontWeight: 600
-                    }}
-                  >
-                    ✎ Edit Service
-                  </span>
-                </div>
+                <span style={{ color: "#64748b", fontSize: "12px" }}>
+                  Dental Service
+                </span>
 
                 <select
                   value={selectedServiceId}
@@ -1191,15 +1067,14 @@ function AIAssistance({ isPopup = false }) {
                   disabled={bookingSubmitting || servicesLoading}
                   style={{
                     width: "100%",
+                    marginTop: "7px",
                     padding: "11px 12px",
                     border: "1px solid #bfdbfe",
                     borderRadius: "8px",
                     background: "#eff6ff",
                     color: "#1e293b",
                     fontSize: "13px",
-                    fontWeight: 600,
-                    outline: "none",
-                    cursor: "pointer"
+                    fontWeight: 600
                   }}
                 >
                   {services.map((service) => (
@@ -1219,7 +1094,7 @@ function AIAssistance({ isPopup = false }) {
                     color: "#64748b"
                   }}
                 >
-                  Changing the service may change the available appointment duration.
+                  Changing the service may change the appointment duration.
                 </p>
               </div>
 
@@ -1333,16 +1208,11 @@ function AIAssistance({ isPopup = false }) {
               }}
             >
               Are you sure you want to book this appointment?
-              Please make sure all the details are correct before confirming.
+              Please review the details before confirming.
             </p>
 
             {/* MODAL BUTTONS */}
-            <div
-              style={{
-                display: "flex",
-                gap: "10px"
-              }}
-            >
+            <div style={{ display: "flex", gap: "10px" }}>
               <button
                 type="button"
                 disabled={bookingSubmitting}
@@ -1354,8 +1224,7 @@ function AIAssistance({ isPopup = false }) {
                   border: "1px solid #cbd5e1",
                   background: "#ffffff",
                   color: "#475569",
-                  fontWeight: 600,
-                  cursor: "pointer"
+                  fontWeight: 600
                 }}
               >
                 Cancel
@@ -1376,8 +1245,7 @@ function AIAssistance({ isPopup = false }) {
                   borderRadius: "8px",
                   background: bookingSubmitting ? "#93c5fd" : "#2563eb",
                   color: "#ffffff",
-                  fontWeight: 600,
-                  cursor: bookingSubmitting ? "not-allowed" : "pointer"
+                  fontWeight: 600
                 }}
               >
                 {bookingSubmitting ? "Confirming..." : "Confirm Booking"}
@@ -1386,7 +1254,6 @@ function AIAssistance({ isPopup = false }) {
           </div>
         </div>
       )}
-
     </div>
   );
 }

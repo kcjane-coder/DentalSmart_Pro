@@ -30,4 +30,9 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    'repohive' => [
+    'key' => env('REPOHIVE_API_KEY'),
+    'model' => env('REPOHIVE_AI_MODEL', 'gpt-4o-mini'),
+],
+
 ];

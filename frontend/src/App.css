@@ -14894,3 +14894,68 @@ html {
     color: #64748b;
     font-size: 14px;
 }
+
+
+/* ================================
+   EMAIL OTP VERIFICATION
+================================ */
+
+.otp-card {
+  text-align: center;
+}
+
+.otp-email {
+  color: #167d91;
+  font-weight: 600;
+  font-size: 14px;
+  margin: -5px 0 25px;
+  overflow-wrap: anywhere;
+}
+
+.otp-input-container {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 25px 0 15px;
+}
+
+.otp-input {
+  width: 48px;
+  height: 55px;
+  border: 1px solid #d5e1e5;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #167d91;
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.otp-input:focus {
+  border-color: #167d91;
+  box-shadow: 0 0 0 3px rgba(22, 125, 145, 0.12);
+}
+
+.otp-expiry {
+  color: #7a8a91;
+  font-size: 13px;
+  margin: 15px 0 25px;
+}
+
+.otp-footer {
+  margin-top: 25px;
+}
+
+@media (max-width: 400px) {
+  .otp-input-container {
+    gap: 6px;
+  }
+
+  .otp-input {
+    width: 42px;
+    height: 50px;
+    font-size: 21px;
+  }
+}
